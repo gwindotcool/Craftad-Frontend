@@ -1,4 +1,6 @@
-const BASE = "https://craftad-lite-2.onrender.com";
+const BASE =
+    import.meta.env.VITE_API_BASE_URL ||
+    "https://craftad-lite-2.onrender.com";
 
 export class ApiError extends Error {
     constructor(message, status, payload) {
@@ -104,6 +106,13 @@ export const craftad = {
     artisanMe: (token) => request("/api/artisans/me", {}, token),
     createArtisan: (token, body) => request("/api/artisans/create", { method: "POST", body: JSON.stringify(body) }, token),
     updateArtisan: (token, body) => request("/api/artisans/update", { method: "PATCH", body: JSON.stringify(body) }, token),
+    publicArtisans: (query = "") => request(`/api/artisans/public${query ? `?${query}` : ""}`),
+    publicArtisan: (artisanId) => request(`/api/artisans/public/${encodeURIComponent(artisanId)}`),
+    updateArtisanVisibility: (token, isPublic) => request("/api/artisans/me/visibility", { method: "PATCH", body: JSON.stringify({ isPublic }) }, token),
+    artisanVerification: (token) => request("/api/artisans/me/verification", {}, token),
+    artisanPortfolio: (token) => request("/api/artisans/me/portfolio", {}, token),
+    uploadArtisanPortfolio: (token, formData) => request("/api/artisans/me/portfolio", { method: "POST", body: formData }, token),
+    deleteArtisanPortfolio: (token, mediaId) => request(`/api/artisans/me/portfolio/${encodeURIComponent(mediaId)}`, { method: "DELETE" }, token),
     releaseEscrow: (token, id) => request(`/api/escrow/${id}/release`, { method: "PATCH" }, token),
     disputeEscrow: (token, id, reason) => request(`/api/escrow/${id}/dispute`, { method: "PATCH", body: JSON.stringify({ reason }) }, token),
     resolveEscrow: (token, id, body) => request(`/api/escrow/${id}/resolve`, { method: "PATCH", body: JSON.stringify(body) }, token),

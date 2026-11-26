@@ -39,6 +39,9 @@ const WalletPage = lazy(() =>
 const Notifications = lazy(() =>
     import("./pages/Notifications").then((m) => ({ default: m.Notifications }))
 );
+const ArtisanProfilePage = lazy(() =>
+    import("./pages/ArtisanProfilePage").then((m) => ({ default: m.ArtisanProfilePage }))
+);
 
 // Lazy-loaded Admin bundle so regular users never download admin code
 const AdminLogin = lazy(() =>
@@ -131,6 +134,7 @@ export default function App() {
                                 <Route path="/" element={<Home />} />
                                 <Route path="/login" element={<Auth mode="login" />} />
                                 <Route path="/register" element={<Auth mode="register" />} />
+                                <Route path="/artisans/:artisanId" element={<ArtisanProfilePage />} />
 
                                 {/* Persistent Authenticated App Shell */}
                                 <Route element={<ProtectedAppShell />}>

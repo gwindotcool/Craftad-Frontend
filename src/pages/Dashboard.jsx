@@ -12,11 +12,13 @@ import {
     RefreshCw,
     UserCheck,
     Wallet,
+    BadgeCheck,
 } from "lucide-react";
 
 import { craftad, listOf } from "../api";
 import { useSession } from "../session";
-import { SocialLinksForm } from "../components/SocialLinksForm";
+import { ArtisanDiscovery } from "../components/ArtisanDiscovery";
+import { ArtisanPortfolioManager } from "../components/ArtisanPortfolioManager";
 
 const ACTIVE_JOB_STATUSES = ["open", "assigned", "in_progress"];
 const COMPLETED_JOB_STATUSES = ["completed", "customer_confirmed", "paid"];
@@ -180,6 +182,11 @@ export function Dashboard() {
     const [skills, setSkills] = useState("");
     const [years, setYears] = useState("1");
     const [bio, setBio] = useState("");
+    const [serviceAreas, setServiceAreas] = useState("");
+    const [serviceRadiusKm, setServiceRadiusKm] = useState("10");
+    const [isPublic, setIsPublic] = useState(false);
+    const [verification, setVerification] = useState({ status: "not_submitted", rejectionReason: null });
+    const [visibilityBusy, setVisibilityBusy] = useState(false);
     const [profileNote, setProfileNote] = useState({ type: "", text: "" });
     const [profileSaving, setProfileSaving] = useState(false);
     const [profileExists, setProfileExists] = useState(false);
@@ -208,9 +215,10 @@ export function Dashboard() {
             if (user.role === "artisan") {
                 setProfileLoading(true);
                 requests.push(craftad.artisanMe(token));
+                requests.push(craftad.artisanVerification(token));
             }
 
-            const [jobsResult, walletResult, profileResult] =
+            const [jobsResult, walletResult, profileResult, verificationResult] =
                 await Promise.allSettled(requests);
             if (jobsResult.status === "fulfilled") {
                 setJobs(listOf(jobsResult.value, ["jobs"]));
@@ -249,6 +257,9 @@ export function Dashboard() {
                         );
 
                         setBio(artisanData.bio || "");
+                        setServiceAreas(Array.isArray(artisanData.serviceAreas) ? artisanData.serviceAreas.join(", ") : "");
+                        setServiceRadiusKm(artisanData.serviceRadiusKm != null ? String(artisanData.serviceRadiusKm) : "10");
+                        setIsPublic(Boolean(artisanData.isPublic));
                     } else {
                         setProfileExists(false);
                         setProfileLoadFailed(true);
@@ -259,6 +270,9 @@ export function Dashboard() {
                     setSkills("");
                     setYears("1");
                     setBio("");
+                    setServiceAreas("");
+                    setServiceRadiusKm("10");
+                    setIsPublic(false);
                 } else {
                     setProfileLoadFailed(true);
 
@@ -268,6 +282,12 @@ export function Dashboard() {
                             profileResult?.reason?.message ||
                             "Could not load your professional profile.",
                     });
+                }
+
+                if (verificationResult?.status === "fulfilled") {
+                    setVerification(verificationResult.value?.verification || { status: "not_submitted", rejectionReason: null });
+                } else {
+                    setVerification({ status: "unavailable", rejectionReason: null });
                 }
 
                 setProfileLoading(false);
@@ -280,7 +300,7 @@ export function Dashboard() {
     );
 
     useEffect(() => {
-        loadDashboard(false);
+        Promise.resolve().then(() => loadDashboard(false));
     }, [loadDashboard]);
 
     const activeJobs = isArtisan
@@ -328,15 +348,27 @@ export function Dashboard() {
             if (
                 !Number.isInteger(experience) ||
                 experience < 0 ||
-                experience > 80
+                experience > 60
             ) {
-                throw new Error("Enter a valid experience between 0 and 80 years.");
+                throw new Error("Enter a valid experience between 0 and 60 years.");
+            }
+
+            const radius = Number(serviceRadiusKm);
+            if (!Number.isFinite(radius) || radius < 1 || radius > 200) {
+                throw new Error("Service radius must be between 1 and 200 kilometres.");
+            }
+
+            const parsedAreas = serviceAreas.split(",").map((item) => item.trim()).filter(Boolean);
+            if (parsedAreas.length > 20 || parsedAreas.some((item) => item.length > 100)) {
+                throw new Error("Enter up to 20 service areas, each no longer than 100 characters.");
             }
 
             const body = {
                 skills: parsedSkills,
                 yearsOfExperience: experience,
                 bio: bio.trim(),
+                serviceAreas: parsedAreas,
+                serviceRadiusKm: radius,
             };
 
             if (profileExists) {
@@ -379,6 +411,9 @@ export function Dashboard() {
                     : "0"
             );
             setBio(savedProfile.bio || "");
+            setServiceAreas(Array.isArray(savedProfile.serviceAreas) ? savedProfile.serviceAreas.join(", ") : "");
+            setServiceRadiusKm(savedProfile.serviceRadiusKm != null ? String(savedProfile.serviceRadiusKm) : "10");
+            setIsPublic(Boolean(savedProfile.isPublic));
 
             setProfileNote({
                 type: "success",
@@ -394,6 +429,27 @@ export function Dashboard() {
             });
         } finally {
             setProfileSaving(false);
+        }
+    }
+
+    async function handleVisibilityToggle() {
+        if (!profileExists || visibilityBusy) return;
+        setVisibilityBusy(true);
+        setProfileNote({ type: "", text: "" });
+        try {
+            const response = await craftad.updateArtisanVisibility(token, !isPublic);
+            setIsPublic(Boolean(response.isPublic ?? response.data?.isPublic));
+            setProfileNote({ type: "success", text: response.message || "Profile visibility updated." });
+        } catch (error) {
+            const missing = error.payload?.missingRequirements;
+            setProfileNote({
+                type: "error",
+                text: missing?.length
+                    ? `Complete these before going public: ${missing.join(", ")}.`
+                    : error.message || "Could not update profile visibility.",
+            });
+        } finally {
+            setVisibilityBusy(false);
         }
     }
 
@@ -530,7 +586,7 @@ export function Dashboard() {
                                 ? "Loading..."
                                 : profileLoadFailed
                                     ? "Unavailable"
-                                    : profileExists && skills.trim() && years !== ""
+                                    : profileExists && skills.trim() && years !== "" && bio.trim() && serviceAreas.trim()
                                         ? "Ready"
                                         : "Incomplete"
                             : jobsLoading
@@ -556,10 +612,10 @@ export function Dashboard() {
                                         tone: "warning",
                                     }
                                     : {
-                                        text: profileExists && skills.trim() && years !== ""
+                                        text: profileExists && skills.trim() && years !== "" && bio.trim() && serviceAreas.trim()
                                             ? "Profile complete"
                                             : "Action needed",
-                                        tone: profileExists && skills.trim() && years !== ""
+                                        tone: profileExists && skills.trim() && years !== "" && bio.trim() && serviceAreas.trim()
                                             ? "success"
                                             : "warning",
                                     }
@@ -587,6 +643,12 @@ export function Dashboard() {
                     <ArrowRight size={14} />
                 </Link>
             </section>
+
+            {!isArtisan && (
+                <section className="rounded-3xl border border-line bg-cream p-5 shadow-card sm:p-7">
+                    <ArtisanDiscovery compact />
+                </section>
+            )}
 
             {/* Priority #1: Recent / Available Jobs */}
             <section className="space-y-5">
@@ -708,133 +770,85 @@ export function Dashboard() {
                 </div>
             </section>
 
-            {/* Secondary Settings Grid (Profile & Social Links side-by-side on desktop) */}
-            <div className={`grid gap-6 ${isArtisan ? "lg:grid-cols-12" : ""}`}>
-                {isArtisan && (
-                    <section className="rounded-3xl border border-line bg-cream p-6 shadow-card sm:p-8 lg:col-span-7">
-                        <div className="mb-6">
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-copper">
-                                Professional Profile
-                            </p>
-                            <h2 className="mt-1.5 font-display text-2xl font-semibold text-ink">
-                                Your Artisan Credentials
-                            </h2>
-                            <p className="mt-1.5 text-sm leading-relaxed text-muted">
-                                Keep your trade skills and experience up to date so customers
-                                trust your bids.
-                            </p>
+            {isArtisan && (
+                <div className="space-y-6">
+                    <section className="rounded-3xl border border-line bg-cream p-6 shadow-card sm:p-8">
+                        <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                            <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-copper">Professional profile</p>
+                                <h2 className="mt-1.5 font-display text-2xl font-semibold text-ink">Your artisan profile</h2>
+                                <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">Tell customers what you do, where you work, and what makes your service reliable. Your public profile is only visible when you choose to publish it.</p>
+                            </div>
+                            <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${isPublic ? "bg-success-soft text-success" : "bg-subtle text-muted"}`}>
+                                <span className={`h-1.5 w-1.5 rounded-full ${isPublic ? "bg-success" : "bg-muted"}`} />
+                                {isPublic ? "Public profile" : "Private profile"}
+                            </span>
                         </div>
 
                         <form className="grid gap-5" onSubmit={handleProfileSubmit}>
-                            <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="grid gap-4 md:grid-cols-2">
                                 <div className="space-y-1.5">
-                                    <label
-                                        htmlFor="artisan-skills"
-                                        className="text-xs font-semibold text-ink"
-                                    >
-                                        Trade Skills
-                                    </label>
-                                    <input
-                                        id="artisan-skills"
-                                        value={skills}
-                                        onChange={(e) => setSkills(e.target.value)}
-                                        placeholder="e.g. Carpentry, Plumbing"
-                                        className="min-h-11 w-full rounded-xl border border-line bg-paper px-3.5 text-sm text-ink outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/15"
-                                        required
-                                    />
-                                    <p className="text-[11px] text-muted">
-                                        Separate multiple skills with commas.
-                                    </p>
+                                    <label htmlFor="artisan-skills" className="text-xs font-semibold text-ink">Trade skills</label>
+                                    <input id="artisan-skills" value={skills} onChange={(event) => setSkills(event.target.value)} placeholder="e.g. Carpentry, Plumbing, Tiling" className="min-h-11 w-full rounded-xl border border-line bg-paper px-3.5 text-sm text-ink outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/15" required />
+                                    <p className="text-[11px] text-muted">Separate skills with commas. Maximum 20.</p>
                                 </div>
-
                                 <div className="space-y-1.5">
-                                    <label
-                                        htmlFor="artisan-years"
-                                        className="text-xs font-semibold text-ink"
-                                    >
-                                        Years of Experience
-                                    </label>
-                                    <input
-                                        id="artisan-years"
-                                        type="number"
-                                        min="0"
-                                        max="80"
-                                        value={years}
-                                        onChange={(e) => setYears(e.target.value)}
-                                        className="min-h-11 w-full rounded-xl border border-line bg-paper px-3.5 text-sm text-ink outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/15"
-                                        required
-                                    />
+                                    <label htmlFor="artisan-years" className="text-xs font-semibold text-ink">Years of experience</label>
+                                    <input id="artisan-years" type="number" min="0" max="60" value={years} onChange={(event) => setYears(event.target.value)} className="min-h-11 w-full rounded-xl border border-line bg-paper px-3.5 text-sm text-ink outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/15" required />
                                 </div>
                             </div>
 
                             <div className="space-y-1.5">
-                                <label
-                                    htmlFor="artisan-bio"
-                                    className="text-xs font-semibold text-ink"
-                                >
-                                    Workshop & Work Summary
-                                </label>
-                                <textarea
-                                    id="artisan-bio"
-                                    value={bio}
-                                    onChange={(e) => setBio(e.target.value)}
-                                    rows={3}
-                                    maxLength={1000}
-                                    placeholder="Describe your specialty, past projects, and tools..."
-                                    className="w-full resize-y rounded-xl border border-line bg-paper p-3.5 text-sm text-ink outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/15"
-                                />
-                                <p className="text-right text-[11px] text-muted">
-                                    {bio.length}/1000
-                                </p>
+                                <label htmlFor="artisan-bio" className="text-xs font-semibold text-ink">Professional bio</label>
+                                <textarea id="artisan-bio" value={bio} onChange={(event) => setBio(event.target.value)} rows={4} maxLength={1000} placeholder="Describe your experience, specialties, the type of projects you handle, and how you approach your work…" className="w-full resize-y rounded-xl border border-line bg-paper p-3.5 text-sm text-ink outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/15" />
+                                <p className="text-right text-[11px] text-muted">{bio.length}/1000</p>
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-4">
-                                <button
-                                    type="submit"
-                                    disabled={profileSaving}
-                                    className="inline-flex min-h-11 items-center justify-center rounded-full bg-copper px-6 text-sm font-semibold text-white transition-all hover:bg-copper-deep disabled:cursor-not-allowed disabled:opacity-60"
-                                >
-                                    {profileSaving ? "Saving..." : "Save Profile"}
-                                </button>
+                            <div className="grid gap-4 md:grid-cols-[1fr_220px]">
+                                <div className="space-y-1.5">
+                                    <label htmlFor="artisan-service-areas" className="text-xs font-semibold text-ink">Service areas</label>
+                                    <input id="artisan-service-areas" value={serviceAreas} onChange={(event) => setServiceAreas(event.target.value)} placeholder="e.g. Ibadan North, Bodija, Akobo" className="min-h-11 w-full rounded-xl border border-line bg-paper px-3.5 text-sm text-ink outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/15" />
+                                    <p className="text-[11px] text-muted">Separate towns or neighbourhoods with commas. Maximum 20.</p>
+                                </div>
+                                <div className="space-y-1.5">
+                                    <label htmlFor="artisan-radius" className="text-xs font-semibold text-ink">Service radius (km)</label>
+                                    <input id="artisan-radius" type="number" min="1" max="200" value={serviceRadiusKm} onChange={(event) => setServiceRadiusKm(event.target.value)} className="min-h-11 w-full rounded-xl border border-line bg-paper px-3.5 text-sm text-ink outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/15" />
+                                    <p className="text-[11px] text-muted">1–200 kilometres</p>
+                                </div>
+                            </div>
 
-                                {profileNote.text && (
-                                    <p
-                                        role="status"
-                                        className={`text-sm font-medium ${
-                                            profileNote.type === "error"
-                                                ? "text-danger"
-                                                : "text-success"
-                                        }`}
-                                    >
-                                        {profileNote.text}
-                                    </p>
-                                )}
+                            <div className="flex flex-col gap-4 rounded-2xl border border-line bg-paper p-4 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                    <p className="text-sm font-semibold text-ink">Identity verification</p>
+                                    <p className="mt-1 text-xs text-muted">Verification status is reviewed by the Craftad team.</p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    {verification.status === "approved" ? <BadgeCheck size={18} className="text-success" /> : <UserCheck size={18} className="text-muted" />}
+                                    <span className={`rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${verification.status === "approved" ? "bg-success-soft text-success" : verification.status === "rejected" ? "bg-danger-soft text-danger" : ["pending", "under_review"].includes(verification.status) ? "bg-warning-soft text-warning" : "bg-subtle text-muted"}`}>
+                                        {String(verification.status || "not_submitted").replaceAll("_", " ")}
+                                    </span>
+                                </div>
+                            </div>
+                            {verification.documentType && <p className="-mt-2 text-xs text-muted">Document: {String(verification.documentType).replaceAll("_", " ")}{verification.submittedAt ? ` · Submitted ${new Date(verification.submittedAt).toLocaleDateString("en-NG")}` : ""}</p>}
+                            {verification.status === "rejected" && verification.rejectionReason && <p className="-mt-2 text-xs text-danger">Reason: {verification.rejectionReason}</p>}
+
+                            <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
+                                <button type="submit" disabled={profileSaving || profileLoading || profileLoadFailed} className="inline-flex min-h-11 items-center justify-center rounded-full bg-copper px-6 text-sm font-semibold text-white transition-all hover:bg-copper-deep disabled:cursor-not-allowed disabled:opacity-60">
+                                    {profileSaving ? "Saving profile…" : "Save profile"}
+                                </button>
+                                <button type="button" onClick={handleVisibilityToggle} disabled={!profileExists || visibilityBusy || profileLoading} className={`inline-flex min-h-11 items-center justify-center rounded-full border px-5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${isPublic ? "border-line bg-paper text-ink hover:border-danger hover:text-danger" : "border-success/30 bg-success-soft text-success hover:border-success"}`}>
+                                    {visibilityBusy ? "Updating…" : isPublic ? "Make profile private" : "Publish profile"}
+                                </button>
+                                {isPublic && <Link to={`/artisans/${user?.id || user?._id}`} className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-paper px-5 text-sm font-semibold text-ink no-underline transition hover:border-copper hover:text-copper">View public profile</Link>}
+                                {profileNote.text && <p role="status" className={`text-sm font-medium ${profileNote.type === "error" ? "text-danger" : "text-success"}`}>{profileNote.text}</p>}
                             </div>
                         </form>
                     </section>
-                )}
 
-                <section
-                    className={`rounded-3xl border border-line bg-cream p-6 shadow-card sm:p-8 ${
-                        isArtisan ? "lg:col-span-5" : ""
-                    }`}
-                >
-                    <div className="mb-6">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-copper">
-                            Social Proof
-                        </p>
-                        <h2 className="mt-1.5 font-display text-2xl font-semibold text-ink">
-                            Portfolio & Social Links
-                        </h2>
-                        <p className="mt-1.5 text-sm leading-relaxed text-muted">
-                            Link your Instagram, X, or WhatsApp catalog so clients can verify
-                            your past builds.
-                        </p>
-                    </div>
+                    <ArtisanPortfolioManager token={token} profileExists={profileExists} />
+                </div>
+            )}
 
-                    <SocialLinksForm />
-                </section>
-            </div>
         </div>
     );
 }

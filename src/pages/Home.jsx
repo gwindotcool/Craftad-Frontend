@@ -15,6 +15,7 @@ import { SiteMark } from "../components/SiteMark";
 import { ShareBar } from "../components/ShareBar";
 import { useSession } from "../session";
 import { FloatingThemeToggle } from "../components/FloatingThemeToggle";
+import { ArtisanDiscovery } from "../components/ArtisanDiscovery";
 
 const FEATURED_TRADES = [
     {
@@ -116,6 +117,7 @@ export function Home() {
                         >
                             Trades
                         </a>
+                        <a href="#artisans" className="inline-flex min-h-10 items-center px-3 text-muted no-underline transition-colors hover:text-ink">Artisans</a>
                         <Link
                             to="/login"
                             className="inline-flex min-h-10 items-center rounded-full px-4 font-medium text-ink no-underline transition-colors hover:bg-subtle"
@@ -170,6 +172,13 @@ export function Home() {
                                 className="rounded-xl px-3 py-2.5 text-ink no-underline transition hover:bg-subtle"
                             >
                                 Trades
+                            </a>
+                            <a
+                                href="#artisans"
+                                onClick={() => setMobileMenuOpen(false)}
+                                className="rounded-xl px-3 py-2.5 text-ink no-underline transition hover:bg-subtle"
+                            >
+                                Artisans
                             </a>
                             <Link
                                 to="/login"
@@ -264,6 +273,13 @@ export function Home() {
               </span>
                         </figcaption>
                     </figure>
+                </section>
+
+                {/* Public artisan directory */}
+                <section id="artisans" className="mx-auto max-w-7xl px-4 pb-24 sm:px-6 lg:px-8">
+                    <div className="rounded-3xl border border-line bg-cream p-5 shadow-card sm:p-8">
+                        <ArtisanDiscovery />
+                    </div>
                 </section>
 
                 {/* Trust Pillars Bar */}

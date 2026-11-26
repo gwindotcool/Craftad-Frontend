@@ -1,0 +1,129 @@
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ArrowLeft, BadgeCheck, BriefcaseBusiness, MapPin, Star } from "lucide-react";
+import { craftad } from "../api";
+import { useSession } from "../session";
+
+function formatDate(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" });
+}
+
+export function ArtisanProfilePage() {
+    const { artisanId } = useParams();
+    const { token, user } = useSession();
+    const backLink = token
+        ? user?.role === "customer"
+            ? "/dashboard#artisan-discovery-heading"
+            : "/dashboard"
+        : "/#artisans";
+    const [artisan, setArtisan] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        let active = true;
+        Promise.resolve().then(() => {
+            if (active) {
+                setLoading(true);
+                setError("");
+            }
+            return craftad.publicArtisan(artisanId);
+        })
+            .then((response) => {
+                if (active) setArtisan(response.artisan || null);
+            })
+            .catch((requestError) => {
+                if (active) setError(requestError.message || "This artisan profile could not be found.");
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
+        return () => { active = false; };
+    }, [artisanId]);
+
+    if (loading) {
+        return <main className="mx-auto min-h-screen max-w-5xl px-4 py-16 sm:px-6"><div className="h-72 animate-pulse rounded-3xl border border-line bg-cream" /></main>;
+    }
+
+    if (error || !artisan) {
+        return (
+            <main className="mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center px-4 py-16 text-center">
+                <h1 className="font-display text-3xl font-semibold text-ink">Profile unavailable</h1>
+                <p className="mt-2 text-sm text-muted">{error || "This artisan may have made their profile private."}</p>
+                <Link to={backLink} className="mt-6 inline-flex min-h-10 items-center gap-2 rounded-full bg-copper px-5 text-sm font-semibold text-white no-underline"><ArrowLeft size={15} /> Back to artisans</Link>
+            </main>
+        );
+    }
+
+    return (
+        <main className="min-h-screen bg-paper px-4 py-8 text-ink sm:px-6 lg:px-8">
+            <div className="mx-auto max-w-5xl space-y-6">
+                <Link to={backLink} className="inline-flex items-center gap-2 text-sm font-semibold text-muted no-underline transition hover:text-copper"><ArrowLeft size={16} /> Back to artisans</Link>
+
+                <section className="overflow-hidden rounded-3xl border border-line bg-cream shadow-card">
+                    <div className="bg-gradient-to-br from-[#192B23] via-[#243D32] to-[#1D3229] px-6 py-9 text-white sm:px-9">
+                        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+                            <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {artisan.isIdentityVerified && <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold"><BadgeCheck size={14} /> Identity verified</span>}
+                                    <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold capitalize">{String(artisan.tier || "starter").replaceAll("_", " ")}</span>
+                                </div>
+                                <h1 className="mt-4 font-display text-3xl font-semibold sm:text-4xl">{artisan.displayName}</h1>
+                                <p className="mt-2 text-sm text-white/75">{artisan.yearsOfExperience} {artisan.yearsOfExperience === 1 ? "year" : "years"} of professional experience</p>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3 sm:min-w-64">
+                                <div className="rounded-2xl border border-white/15 bg-white/10 p-4"><p className="flex items-center gap-1.5 text-xs text-white/75"><Star size={13} className="fill-current" /> Rating</p><p className="mt-1 text-2xl font-semibold">{Number(artisan.ratingAverage || 0).toFixed(1)}<span className="ml-1 text-xs font-normal text-white/70">/ 5</span></p><p className="mt-1 text-[11px] text-white/65">{artisan.totalReviews || 0} reviews</p></div>
+                                <div className="rounded-2xl border border-white/15 bg-white/10 p-4"><p className="flex items-center gap-1.5 text-xs text-white/75"><BriefcaseBusiness size={13} /> Completed</p><p className="mt-1 text-2xl font-semibold">{artisan.totalJobsCompleted || 0}</p><p className="mt-1 text-[11px] text-white/65">Verified jobs</p></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="grid gap-8 p-6 sm:p-9 lg:grid-cols-[1fr_280px]">
+                        <div className="space-y-8">
+                            <section>
+                                <h2 className="text-lg font-semibold">About</h2>
+                                <p className="mt-2 whitespace-pre-line text-sm leading-7 text-muted">{artisan.bio || "This artisan has not added a professional summary yet."}</p>
+                            </section>
+                            <section>
+                                <h2 className="text-lg font-semibold">Skills & services</h2>
+                                <div className="mt-3 flex flex-wrap gap-2">{(artisan.skills || []).map((skill) => <span key={skill} className="rounded-full border border-line bg-paper px-3.5 py-2 text-xs font-medium">{skill}</span>)}</div>
+                            </section>
+                            <section>
+                                <h2 className="text-lg font-semibold">Portfolio</h2>
+                                {artisan.portfolio?.length ? <div className="mt-3 grid gap-3 sm:grid-cols-2">{artisan.portfolio.map((media) => <figure key={media.id} className="overflow-hidden rounded-2xl border border-line bg-paper"><img src={media.url} alt={media.caption || `${artisan.displayName}'s portfolio work`} loading="lazy" className="aspect-[4/3] w-full object-cover" />{media.caption && <figcaption className="p-3 text-xs text-muted">{media.caption}</figcaption>}</figure>)}</div> : <p className="mt-2 text-sm text-muted">No portfolio images have been shared yet.</p>}
+                            </section>
+                            <section>
+                                <h2 className="text-lg font-semibold">Customer reviews</h2>
+                                {artisan.reviews?.length ? <div className="mt-3 space-y-3">{artisan.reviews.map((review) => <article key={review.id} className="rounded-2xl border border-line bg-paper p-4"><div className="flex items-center justify-between gap-3"><span className="text-sm font-semibold">{review.reviewer || "Customer"}</span><span className="inline-flex items-center gap-1 text-xs font-semibold"><Star size={13} className="fill-current text-warning" /> {review.rating}/5</span></div>{review.comment && <p className="mt-2 text-sm leading-relaxed text-muted">{review.comment}</p>}<p className="mt-2 text-[11px] text-muted">{formatDate(review.createdAt)}</p></article>)}</div> : <p className="mt-2 text-sm text-muted">No customer reviews yet.</p>}
+                            </section>
+                        </div>
+
+                        <aside className="space-y-4">
+                            <div className="rounded-2xl border border-line bg-paper p-5">
+                                <h2 className="text-sm font-semibold">Service coverage</h2>
+                                <p className="mt-3 flex items-start gap-2 text-sm text-muted"><MapPin size={15} className="mt-0.5 shrink-0" />{artisan.serviceAreas?.length ? artisan.serviceAreas.join(", ") : "Service area not specified"}</p>
+                                {artisan.serviceRadiusKm && <p className="mt-2 text-xs text-muted">Typical service radius: {artisan.serviceRadiusKm} km</p>}
+                            </div>
+                            <div className="rounded-2xl border border-line bg-paper p-5">
+                                <h2 className="text-sm font-semibold">Ready to discuss a job?</h2>
+                                <p className="mt-2 text-xs leading-relaxed text-muted">{user?.role === "customer" ? "Ready to hire? Post your job and invite artisans to discuss the work." : token ? "You can return to your workspace to manage your Craftad activity." : "Create a customer account to post your job and start a conversation with artisans."}</p>
+                                {user?.role === "customer" ? (
+                                    <Link to="/jobs/new" className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-full bg-copper px-4 text-xs font-semibold text-white no-underline transition hover:bg-copper-deep">Post a job</Link>
+                                ) : token ? (
+                                    <Link to="/dashboard" className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-full bg-copper px-4 text-xs font-semibold text-white no-underline transition hover:bg-copper-deep">Go to dashboard</Link>
+                                ) : (
+                                    <>
+                                        <Link to="/register?role=customer" className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-full bg-copper px-4 text-xs font-semibold text-white no-underline transition hover:bg-copper-deep">Get started</Link>
+                                        <Link to="/login" className="mt-3 block text-center text-xs font-semibold text-muted no-underline hover:text-copper">Already have an account? Sign in</Link>
+                                    </>
+                                )}
+                            </div>
+                        </aside>
+                    </div>
+                </section>
+            </div>
+        </main>
+    );
+}
