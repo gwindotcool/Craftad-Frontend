@@ -584,10 +584,10 @@ export function Dashboard() {
     }
 
     return (
-        <div className="space-y-8 pb-12 sm:space-y-10">
+        <div className="mx-auto w-full max-w-[1440px] space-y-8 pb-12 sm:space-y-10">
             {/* Welcome Banner (Role-tinted: Pine for Artisans, Espresso/Copper for Customers) */}
             <section
-                className={`relative isolate overflow-hidden rounded-3xl p-6 text-[#F5EFE7] shadow-raised sm:p-9 lg:p-10 ${
+                className={`relative isolate overflow-hidden rounded-[2rem] border border-white/10 p-6 text-[#F5EFE7] shadow-raised sm:p-9 lg:p-10 ${
                     isArtisan
                         ? "bg-gradient-to-br from-[#192B23] via-[#243D32] to-[#1D3229]"
                         : "bg-gradient-to-br from-[#1D1815] via-[#2A201A] to-[#853C22]"
@@ -782,7 +782,7 @@ export function Dashboard() {
             </section>
 
             {/* Primary Action Strip */}
-            <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-cream p-4 shadow-card sm:px-6">
+            <section className="flex flex-wrap items-center justify-between gap-4 rounded-[1.5rem] border border-line bg-cream p-4 shadow-card sm:px-6 sm:py-5">
                 <div className="flex flex-wrap items-center gap-2.5">
                     <QuickLink to="/jobs?view=all">Browse Marketplace</QuickLink>
                     <QuickLink to="/jobs?view=assigned">Assigned Jobs</QuickLink>
@@ -841,7 +841,7 @@ export function Dashboard() {
                             <Link
                                 key={job._id}
                                 to={`/jobs/${job._id}`}
-                                className="group flex flex-col justify-between gap-4 rounded-2xl border border-line bg-cream p-5 no-underline shadow-card transition-all hover:-translate-y-0.5 hover:border-line-strong hover:shadow-raised sm:flex-row sm:items-center sm:p-6"
+                                className="group flex flex-col justify-between gap-5 rounded-[1.5rem] border border-line bg-cream p-5 no-underline shadow-card transition-all duration-200 hover:-translate-y-1 hover:border-copper/40 hover:shadow-raised sm:flex-row sm:items-center sm:p-6"
                             >
                                 <div className="min-w-0 space-y-2">
                                     <div className="flex flex-wrap items-center gap-2.5">
@@ -1222,7 +1222,7 @@ function StatCard({ label, value, description, icon: Icon, badge, action }) {
             : "bg-success-soft text-success";
 
     return (
-        <article className="group relative overflow-hidden rounded-2xl border border-line bg-cream p-6 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-raised">
+        <article className="group relative flex min-h-[172px] flex-col justify-between overflow-hidden rounded-[1.5rem] border border-line bg-cream p-5 shadow-card transition-all duration-200 hover:-translate-y-1 hover:border-line-strong hover:shadow-raised sm:p-6">
             <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
                     <p className="text-xs font-semibold uppercase tracking-wider text-muted">
