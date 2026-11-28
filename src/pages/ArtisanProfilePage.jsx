@@ -10,6 +10,42 @@ function formatDate(value) {
     return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" });
 }
 
+function getTierLabel(tier) {
+    const tierLabels = {
+        starter: "Rising Artisan",
+        verified_professional: "Trusted Artisan",
+        professional: "Expert Artisan",
+        elite: "Elite Artisan",
+    };
+
+    return tierLabels[tier] || "Rising Artisan";
+}
+function PortfolioImage({ src, alt, className = "" }) {
+    const [failed, setFailed] = useState(false);
+
+    if (failed || !src) {
+        return (
+            <div
+                role="img"
+                aria-label={`${alt}. Image unavailable.`}
+                className={`${className} flex items-center justify-center bg-subtle px-3 text-center text-xs text-muted`}
+            >
+                Image unavailable
+            </div>
+        );
+    }
+
+    return (
+        <img
+            src={src}
+            alt={alt}
+            loading="lazy"
+            onError={() => setFailed(true)}
+            className={className}
+        />
+    );
+}
+
 export function ArtisanProfilePage() {
     const { artisanId } = useParams();
     const { token, user } = useSession();
@@ -21,27 +57,42 @@ export function ArtisanProfilePage() {
     const [artisan, setArtisan] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [retryCount, setRetryCount] = useState(0);
 
     useEffect(() => {
         let active = true;
-        Promise.resolve().then(() => {
-            if (active) {
-                setLoading(true);
-                setError("");
+
+        const loadArtisan = async () => {
+            setLoading(true);
+            setError("");
+            setArtisan(null);
+
+            try {
+                const response = await craftad.publicArtisan(artisanId);
+
+                if (active) {
+                    setArtisan(response.artisan || null);
+                }
+            } catch (requestError) {
+                if (active) {
+                    setError(
+                        requestError.message ||
+                        "This artisan profile could not be loaded. Please try again."
+                    );
+                }
+            } finally {
+                if (active) {
+                    setLoading(false);
+                }
             }
-            return craftad.publicArtisan(artisanId);
-        })
-            .then((response) => {
-                if (active) setArtisan(response.artisan || null);
-            })
-            .catch((requestError) => {
-                if (active) setError(requestError.message || "This artisan profile could not be found.");
-            })
-            .finally(() => {
-                if (active) setLoading(false);
-            });
-        return () => { active = false; };
-    }, [artisanId]);
+        };
+
+        loadArtisan();
+
+        return () => {
+            active = false;
+        };
+    }, [artisanId, retryCount]);
 
     if (loading) {
         return <main className="mx-auto min-h-screen max-w-5xl px-4 py-16 sm:px-6"><div className="h-72 animate-pulse rounded-3xl border border-line bg-cream" /></main>;
@@ -52,7 +103,25 @@ export function ArtisanProfilePage() {
             <main className="mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center px-4 py-16 text-center">
                 <h1 className="font-display text-3xl font-semibold text-ink">Profile unavailable</h1>
                 <p className="mt-2 text-sm text-muted">{error || "This artisan may have made their profile private."}</p>
-                <Link to={backLink} className="mt-6 inline-flex min-h-10 items-center gap-2 rounded-full bg-copper px-5 text-sm font-semibold text-white no-underline"><ArrowLeft size={15} /> Back to artisans</Link>
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                    {error && (
+                        <button
+                            type="button"
+                            onClick={() => setRetryCount((count) => count + 1)}
+                            className="inline-flex min-h-10 items-center rounded-full border border-line bg-cream px-5 text-sm font-semibold text-ink transition hover:border-copper hover:text-copper"
+                        >
+                            Try again
+                        </button>
+                    )}
+
+                    <Link
+                        to={backLink}
+                        className="inline-flex min-h-10 items-center gap-2 rounded-full bg-copper px-5 text-sm font-semibold text-white no-underline"
+                    >
+                        <ArrowLeft size={15} />
+                        Back to artisans
+                    </Link>
+                </div>
             </main>
         );
     }
@@ -67,8 +136,22 @@ export function ArtisanProfilePage() {
                         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
                             <div>
                                 <div className="flex flex-wrap items-center gap-2">
-                                    {artisan.isIdentityVerified && <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold"><BadgeCheck size={14} /> Identity verified</span>}
-                                    <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold capitalize">{String(artisan.tier || "starter").replaceAll("_", " ")}</span>
+    <span
+        title="Reputation level based on completed jobs and customer reviews"
+        className="inline-flex items-center rounded-full border border-[#D6B47A]/40 bg-[#D6B47A]/15 px-3 py-1 text-xs font-semibold text-[#F1D7A8]"
+    >
+        {getTierLabel(artisan.tier)}
+    </span>
+
+                                    {artisan.isIdentityVerified && (
+                                        <span
+                                            title="This artisan's identity has been verified by Craftad"
+                                            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-300/15 px-3 py-1 text-xs font-semibold text-emerald-100"
+                                        >
+            <BadgeCheck size={14} />
+            Identity verified
+        </span>
+                                    )}
                                 </div>
                                 <h1 className="mt-4 font-display text-3xl font-semibold sm:text-4xl">{artisan.displayName}</h1>
                                 <p className="mt-2 text-sm text-white/75">{artisan.yearsOfExperience} {artisan.yearsOfExperience === 1 ? "year" : "years"} of professional experience</p>
@@ -92,7 +175,11 @@ export function ArtisanProfilePage() {
                             </section>
                             <section>
                                 <h2 className="text-lg font-semibold">Portfolio</h2>
-                                {artisan.portfolio?.length ? <div className="mt-3 grid gap-3 sm:grid-cols-2">{artisan.portfolio.map((media) => <figure key={media.id} className="overflow-hidden rounded-2xl border border-line bg-paper"><img src={media.url} alt={media.caption || `${artisan.displayName}'s portfolio work`} loading="lazy" className="aspect-[4/3] w-full object-cover" />{media.caption && <figcaption className="p-3 text-xs text-muted">{media.caption}</figcaption>}</figure>)}</div> : <p className="mt-2 text-sm text-muted">No portfolio images have been shared yet.</p>}
+                                {artisan.portfolio?.length ? <div className="mt-3 grid gap-3 sm:grid-cols-2">{artisan.portfolio.map((media) => <figure key={media.id} className="overflow-hidden rounded-2xl border border-line bg-paper"><PortfolioImage
+                                    src={media.url}
+                                    alt={media.caption || `${artisan.displayName}'s portfolio work`}
+                                    className="aspect-[4/3] w-full object-cover"
+                                />{media.caption && <figcaption className="p-3 text-xs text-muted">{media.caption}</figcaption>}</figure>)}</div> : <p className="mt-2 text-sm text-muted">No portfolio images have been shared yet.</p>}
                             </section>
                             <section>
                                 <h2 className="text-lg font-semibold">Customer reviews</h2>

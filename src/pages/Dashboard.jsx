@@ -645,7 +645,10 @@ export function Dashboard() {
             </section>
 
             {!isArtisan && (
-                <section className="rounded-3xl border border-line bg-cream p-5 shadow-card sm:p-7">
+                <section
+                    id="artisan-discovery-heading"
+                    className="scroll-mt-24 rounded-3xl border border-line bg-cream p-5 shadow-card sm:p-7"
+                >
                     <ArtisanDiscovery compact />
                 </section>
             )}

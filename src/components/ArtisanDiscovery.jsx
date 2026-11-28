@@ -12,6 +12,42 @@ function initials(name = "Craftad artisan") {
         .map((part) => part[0]?.toUpperCase())
         .join("");
 }
+function getTierLabel(tier) {
+    const tierLabels = {
+        starter: "Rising Artisan",
+        verified_professional: "Trusted Artisan",
+        professional: "Expert Artisan",
+        elite: "Elite Artisan",
+    };
+
+    return tierLabels[tier] || "Rising Artisan";
+}
+
+function PortfolioImage({ src, alt, className = "" }) {
+    const [failed, setFailed] = useState(false);
+
+    if (failed || !src) {
+        return (
+            <div
+                role="img"
+                aria-label={`${alt}. Image unavailable.`}
+                className={`${className} flex items-center justify-center bg-subtle px-3 text-center text-xs text-muted`}
+            >
+                Image unavailable
+            </div>
+        );
+    }
+
+    return (
+        <img
+            src={src}
+            alt={alt}
+            loading="lazy"
+            onError={() => setFailed(true)}
+            className={className}
+        />
+    );
+}
 
 function ArtisanCard({ artisan }) {
     return (
@@ -19,11 +55,10 @@ function ArtisanCard({ artisan }) {
             <div className="grid grid-cols-3 gap-1 bg-subtle p-1">
                 {artisan.portfolio?.length ? (
                     artisan.portfolio.slice(0, 3).map((media) => (
-                        <img
+                        <PortfolioImage
                             key={media.id || media.url}
                             src={media.url}
                             alt={media.caption || `${artisan.displayName}'s work`}
-                            loading="lazy"
                             className="aspect-[4/3] w-full rounded-lg object-cover"
                         />
                     ))
@@ -39,17 +74,31 @@ function ArtisanCard({ artisan }) {
             </div>
 
             <div className="flex flex-1 flex-col p-5">
-                <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                        <h3 className="truncate text-base font-semibold text-ink">{artisan.displayName}</h3>
-                        <p className="mt-1 text-xs text-muted">
-                            {artisan.yearsOfExperience} {artisan.yearsOfExperience === 1 ? "year" : "years"} experience
-                        </p>
-                    </div>
+                <h3 className="truncate text-base font-semibold text-ink">
+                    {artisan.displayName}
+                </h3>
+
+                <p className="mt-1 text-xs text-muted">
+                    {artisan.yearsOfExperience}{" "}
+                    {artisan.yearsOfExperience === 1 ? "year" : "years"} experience
+                </p>
+
+                <div className="mt-2 flex flex-wrap gap-1.5">
+        <span
+            title="Reputation level based on completed jobs and customer reviews"
+            className="inline-flex items-center rounded-full border border-copper/25 bg-copper/10 px-2.5 py-1 text-[10px] font-semibold text-copper"
+        >
+            {getTierLabel(artisan.tier)}
+        </span>
+
                     {artisan.isIdentityVerified && (
-                        <span title="Identity verified" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2.5 py-1 text-[10px] font-semibold text-success">
-                            <BadgeCheck size={13} /> Verified
-                        </span>
+                        <span
+                            title="This artisan's identity has been verified by Craftad"
+                            className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-1 text-[10px] font-semibold text-success"
+                        >
+                <BadgeCheck size={13} />
+                Identity verified
+            </span>
                     )}
                 </div>
 
