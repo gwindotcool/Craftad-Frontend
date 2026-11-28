@@ -5,7 +5,8 @@ import { useAdminSession } from "./AdminSession";
 const API_BASE = "https://craftad-lite-2.onrender.com";
 
 export function AdminEscrowPage() {
-    const { token } = useAdminSession();
+    const { token, admin } = useAdminSession();
+    const canResolveDisputes = admin?.role === "super_admin";
     const [escrows, setEscrows] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -38,31 +39,48 @@ export function AdminEscrowPage() {
         if (token) fetchEscrows();
     }, [token]);
 
-    async function handleAdminAction(escrowId, actionType) {
+
+    async function handleAdminAction(escrowId, resolution) {
         setActionId(escrowId);
         setError("");
         setSuccess("");
+
         try {
-            const res = await fetch(`${API_BASE}/api/admin/escrows/${escrowId}/${actionType}`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`
+            const res = await fetch(
+                `${API_BASE}/api/escrow/${escrowId}/resolve`,
+                {
+                    method: "PATCH",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ resolution })
                 }
-            });
+            );
+
             const data = await res.json();
+
             if (!res.ok || !data.success) {
-                throw new Error(data.message || `Failed to ${actionType} escrow`);
+                throw new Error(
+                    data.message || "Failed to resolve escrow dispute"
+                );
             }
-            setSuccess(data.message || `Escrow action completed successfully.`);
+
+            setSuccess(data.message || "Dispute resolved successfully.");
             setModalEscrow(null);
+
             await fetchEscrows();
         } catch (err) {
-            setError(err.message);
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Unable to resolve escrow dispute"
+            );
         } finally {
             setActionId("");
         }
     }
+
 
     // Metrics calculations
     const totalLocked = escrows
@@ -70,7 +88,7 @@ export function AdminEscrowPage() {
         .reduce((sum, e) => sum + (e.amount || 0), 0);
 
     const totalFeesEarned = escrows
-        .filter(e => ["HELD", "RELEASED", "FORCED_RELEASED"].includes(e.escrowStatus))
+        .filter(e => ["RELEASED", "FORCED_RELEASED"].includes(e.escrowStatus))
         .reduce((sum, e) => sum + (e.platformFee || 0), 0);
 
     const activeCount = escrows.filter(e => e.escrowStatus === "HELD").length;
@@ -176,8 +194,8 @@ export function AdminEscrowPage() {
                         ) : (
                             escrows.map((escrow) => {
                                 const isBusy = actionId === escrow._id;
-                                const isHeld = escrow.escrowStatus === "HELD";
                                 const isDisputed = escrow.escrowStatus === "DISPUTED";
+                                const isHeld = escrow.escrowStatus === "HELD";
 
                                 return (
                                     <tr key={escrow._id} className="transition-colors hover:bg-paper/40">
@@ -208,16 +226,7 @@ export function AdminEscrowPage() {
                                         </td>
                                         <td className="px-6 py-4 text-right">
                                             <div className="flex items-center justify-end gap-2">
-                                                {isHeld && (
-                                                    <button
-                                                        disabled={isBusy}
-                                                        onClick={() => handleAdminAction(escrow._id, "force-release")}
-                                                        className="rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-cream hover:opacity-90 disabled:opacity-50"
-                                                    >
-                                                        {isBusy ? "Processing..." : "Force Release"}
-                                                    </button>
-                                                )}
-                                                {isDisputed && (
+                                                {isDisputed && canResolveDisputes && (
                                                     <button
                                                         onClick={() => setModalEscrow(escrow)}
                                                         className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 shadow-sm"
@@ -226,14 +235,15 @@ export function AdminEscrowPage() {
                                                         <span>Resolve Dispute</span>
                                                     </button>
                                                 )}
-                                                {isHeld && (
-                                                    <button
-                                                        disabled={isBusy}
-                                                        onClick={() => handleAdminAction(escrow._id, "refund")}
-                                                        className="rounded-full border border-rose-500/30 bg-rose-500/5 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-500/10 disabled:opacity-50"
-                                                    >
-                                                        {isBusy ? "Processing..." : "Refund Client"}
-                                                    </button>
+
+                                                {isDisputed && !canResolveDisputes && (
+                                                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
+        <Lock size={13} />
+        Super admin only
+    </span>
+                                                )}
+                                                {!isDisputed && (
+                                                    <span className="text-xs text-muted">No action required</span>
                                                 )}
                                             </div>
                                         </td>
@@ -247,7 +257,7 @@ export function AdminEscrowPage() {
             </div>
 
             {/* Dispute Resolution Modal */}
-            {modalEscrow && (
+            {modalEscrow && canResolveDisputes && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
                     <div className="w-full max-w-lg rounded-[2rem] border border-line bg-cream p-6 shadow-2xl space-y-6">
                         <div className="flex items-center justify-between border-b border-line pb-4">
@@ -292,17 +302,17 @@ export function AdminEscrowPage() {
                         <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
                             <button
                                 disabled={actionId === modalEscrow._id}
-                                onClick={() => handleAdminAction(modalEscrow._id, "refund")}
+                                onClick={() => handleAdminAction(modalEscrow._id, "REFUNDED")}
                                 className="rounded-full border border-rose-500/30 bg-rose-500/5 px-5 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-500/10 disabled:opacity-50 transition"
                             >
-                                Rule for Client (Refund ₦{modalEscrow.amount?.toLocaleString()})
+                                Rule in Favor of Client (Refund ₦{modalEscrow.amount?.toLocaleString()})
                             </button>
                             <button
                                 disabled={actionId === modalEscrow._id}
-                                onClick={() => handleAdminAction(modalEscrow._id, "force-release")}
+                                onClick={() => handleAdminAction(modalEscrow._id, "FORCED_RELEASED")}
                                 className="rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-cream hover:opacity-90 disabled:opacity-50 transition"
                             >
-                                Rule for Artisan (Force Release Payout)
+                                Rule in Favor of Artisan (Force Release Payout)
                             </button>
                         </div>
                     </div>

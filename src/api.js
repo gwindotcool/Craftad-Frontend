@@ -94,7 +94,8 @@ export const craftad = {
     wallet: (token) => request("/api/wallet/me", {}, token),
     transactions: (token) => request("/api/transactions/my", {}, token),
     myTransactions: (token) => request("/api/transactions/my", {}, token),
-    fund: (token, amount, reference) => request("/api/wallet/deposit", { method: "POST", body: JSON.stringify({ amount, reference }) }, token),
+    fund: (token, amount) => request("/api/wallet/deposit", {method: "POST", body: JSON.stringify({ amount })}, token),
+    verifyWalletFunding: (token, reference) => request("/api/wallet/deposit/verify", {method: "POST", body: JSON.stringify({ reference })}, token),
     withdraw: (token, amount) => request("/api/wallet/withdrawals", { method: "POST", body: JSON.stringify({ amount }) }, token),
     resolveBank: (token, accountNumber, bankCode) => request(`/api/wallet/banks/resolve?accountNumber=${encodeURIComponent(accountNumber)}&bankCode=${encodeURIComponent(bankCode)}`, {}, token),
     addBank: (token, body) => request("/api/wallet/banks", { method: "POST", body: JSON.stringify(body) }, token),
@@ -110,6 +111,7 @@ export const craftad = {
     publicArtisan: (artisanId) => request(`/api/artisans/public/${encodeURIComponent(artisanId)}`),
     updateArtisanVisibility: (token, isPublic) => request("/api/artisans/me/visibility", { method: "PATCH", body: JSON.stringify({ isPublic }) }, token),
     artisanVerification: (token) => request("/api/artisans/me/verification", {}, token),
+    submitArtisanVerification: (token, formData) => request("/api/artisans/me/verification", {method: "POST", body: formData,}, token),
     artisanPortfolio: (token) => request("/api/artisans/me/portfolio", {}, token),
     uploadArtisanPortfolio: (token, formData) => request("/api/artisans/me/portfolio", { method: "POST", body: formData }, token),
     deleteArtisanPortfolio: (token, mediaId) => request(`/api/artisans/me/portfolio/${encodeURIComponent(mediaId)}`, { method: "DELETE" }, token),
@@ -117,11 +119,51 @@ export const craftad = {
     disputeEscrow: (token, id, reason) => request(`/api/escrow/${id}/dispute`, { method: "PATCH", body: JSON.stringify({ reason }) }, token),
     resolveEscrow: (token, id, body) => request(`/api/escrow/${id}/resolve`, { method: "PATCH", body: JSON.stringify(body) }, token),
 
-    // Admin Endpoints
-    adminGetUsers: (token, query = "") => request(`/api/admin/users${query}`, {}, token),
-    adminUpdateUserStatus: (token, userId, isActive) => request(`/api/admin/users/${userId}/status`, { method: "PATCH", body: JSON.stringify({ isActive }) }, token),
-    adminVerifyArtisan: (token, userId, isVerified) => request(`/api/admin/users/${userId}/verify`, { method: "PATCH", body: JSON.stringify({ isVerified }) }, token),
-    adminStats: (token) => request("/api/admin/stats", {}, token),
+// Admin Endpoints
+    adminGetUsers: (token, query = "") =>
+        request(`/api/admin/users${query}`, {}, token),
+
+    adminUpdateUserStatus: (token, userId, isActive) =>
+        request(
+            `/api/admin/users/${encodeURIComponent(userId)}/status`,
+            {
+                method: "PATCH",
+                body: JSON.stringify({ isActive })
+            },
+            token
+        ),
+
+// Dashboard statistics
+    adminDashboardStats: (token) =>
+        request("/api/admin/dashboard-stats", {}, token),
+
+// Artisan identity verification
+    adminVerificationQueue: (token) =>
+        request("/api/admin/verification", {}, token),
+
+    adminVerificationDocument: (token, artisanId) =>
+        request(
+            `/api/admin/verification/${encodeURIComponent(artisanId)}/document`,
+            {},
+            token
+        ),
+
+    adminApproveVerification: (token, artisanId) =>
+        request(
+            `/api/admin/verification/${encodeURIComponent(artisanId)}/approve`,
+            { method: "PATCH" },
+            token
+        ),
+
+    adminRejectVerification: (token, artisanId, rejectionReason) =>
+        request(
+            `/api/admin/verification/${encodeURIComponent(artisanId)}/reject`,
+            {
+                method: "PATCH",
+                body: JSON.stringify({ rejectionReason })
+            },
+            token
+        ),
 };
 
 export function listOf(payload, keys) {

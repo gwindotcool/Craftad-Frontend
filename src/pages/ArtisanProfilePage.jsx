@@ -13,7 +13,7 @@ function formatDate(value) {
 function getTierLabel(tier) {
     const tierLabels = {
         starter: "Rising Artisan",
-        verified_professional: "Trusted Artisan",
+        developing_professional: "Developing Professional",
         professional: "Expert Artisan",
         elite: "Elite Artisan",
     };

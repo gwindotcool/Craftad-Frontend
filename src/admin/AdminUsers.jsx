@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { craftad, listOf } from "../api";
 import { useAdminSession } from "./AdminSession";
 import { AdminStatsHeader } from "./AdminStatsHeader.jsx";
@@ -44,28 +45,30 @@ export function AdminUsers() {
         }
     }, [token, loadUsers]);
 
-    async function updateUser(userId, action, value) {
+    async function updateUser(userId, isActive) {
         try {
             setUpdatingId(userId);
             setError("");
             setSuccess("");
 
-            let res;
-            if (action === "status") {
-                res = await craftad.adminUpdateUserStatus(token, userId, value);
-            } else {
-                res = await craftad.adminVerifyArtisan(token, userId, value);
-            }
+            const res = await craftad.adminUpdateUserStatus(
+                token,
+                userId,
+                isActive
+            );
 
-            setSuccess(res.message || "Account updated successfully");
+            setSuccess(res.message || "Account status updated successfully");
             await loadUsers();
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Could not update this account");
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Could not update this account"
+            );
         } finally {
             setUpdatingId("");
         }
     }
-
     return (
         <div>
             <div className="mb-8">
@@ -78,7 +81,7 @@ export function AdminUsers() {
                 </h1>
 
                 <p className="mt-2 text-sm text-muted">
-                    Search customer and artisan accounts, manage account status, and verify artisans.
+                    Search customer and artisan accounts, manage account status, and review artisan identity verification.
                 </p>
             </div>
 
@@ -195,20 +198,18 @@ export function AdminUsers() {
 
                                     <div className="flex flex-wrap gap-2">
                                         {user.role === "artisan" && (
-                                            <button
-                                                type="button"
-                                                disabled={isUpdating}
-                                                onClick={() => updateUser(userId, "verify", !user.isVerified)}
-                                                className="rounded-full border border-line bg-paper text-ink px-4 py-2 text-xs font-semibold hover:border-copper disabled:opacity-50 transition"
+                                            <Link
+                                                to="/admin/verification"
+                                                className="rounded-full border border-line bg-paper px-4 py-2 text-xs font-semibold text-ink transition hover:border-copper"
                                             >
-                                                {isUpdating ? "Updating..." : user.isVerified ? "Remove verification" : "Verify artisan"}
-                                            </button>
+                                                Review verification
+                                            </Link>
                                         )}
 
                                         <button
                                             type="button"
                                             disabled={isUpdating}
-                                            onClick={() => updateUser(userId, "status", !user.isActive)}
+                                            onClick={() => updateUser(userId, !user.isActive)}
                                             className={`rounded-full px-4 py-2 text-xs font-semibold transition disabled:opacity-50 ${
                                                 user.isActive
                                                     ? "border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20"

@@ -130,6 +130,16 @@ function getStatusBadgeStyle(status) {
             return "bg-copper/12 text-copper";
     }
 }
+function getTierLabel(tier) {
+    const tierLabels = {
+        starter: "Rising Artisan",
+        developing_professional: "Developing Professional",
+        professional: "Expert Artisan",
+        elite: "Elite Artisan",
+    };
+
+    return tierLabels[tier] || "Rising Artisan";
+}
 function getCurrentCoordinates() {
     return new Promise((resolve, reject) => {
         if (!navigator.geolocation) {
@@ -186,11 +196,20 @@ export function Dashboard() {
     const [serviceRadiusKm, setServiceRadiusKm] = useState("10");
     const [isPublic, setIsPublic] = useState(false);
     const [verification, setVerification] = useState({ status: "not_submitted", rejectionReason: null });
+    const [verificationDocumentType, setVerificationDocumentType] =
+        useState("nin");
+    const [verificationFile, setVerificationFile] = useState(null);
+    const [verificationBusy, setVerificationBusy] = useState(false);
+    const [verificationNote, setVerificationNote] = useState({
+        type: "",
+        text: "",
+    });
     const [visibilityBusy, setVisibilityBusy] = useState(false);
     const [profileNote, setProfileNote] = useState({ type: "", text: "" });
     const [profileSaving, setProfileSaving] = useState(false);
     const [profileExists, setProfileExists] = useState(false);
     const [profileLoading, setProfileLoading] = useState(true);
+    const [artisanProfile, setArtisanProfile] = useState(null);
     const [profileLoadFailed, setProfileLoadFailed] = useState(false);
     const [balanceVisible, setBalanceVisible] = useState(true);
 
@@ -241,6 +260,7 @@ export function Dashboard() {
                     const artisanData = profileResult.value?.artisan;
 
                     if (artisanData) {
+                        setArtisanProfile(artisanData);
                         setProfileExists(true);
                         setProfileLoadFailed(false);
 
@@ -261,10 +281,12 @@ export function Dashboard() {
                         setServiceRadiusKm(artisanData.serviceRadiusKm != null ? String(artisanData.serviceRadiusKm) : "10");
                         setIsPublic(Boolean(artisanData.isPublic));
                     } else {
+                        setArtisanProfile(null);
                         setProfileExists(false);
                         setProfileLoadFailed(true);
                     }
                 } else if (profileResult?.reason?.status === 404) {
+                    setArtisanProfile(null);
                     setProfileExists(false);
                     setProfileLoadFailed(false);
                     setSkills("");
@@ -274,6 +296,7 @@ export function Dashboard() {
                     setServiceRadiusKm("10");
                     setIsPublic(false);
                 } else {
+                    setArtisanProfile(null);
                     setProfileLoadFailed(true);
 
                     setProfileNote({
@@ -396,6 +419,9 @@ export function Dashboard() {
                     "Profile was saved, but we could not reload it. Please refresh."
                 );
             }
+
+            setArtisanProfile(savedProfile);
+
             setProfileExists(true);
             setProfileLoadFailed(false);
 
@@ -429,6 +455,110 @@ export function Dashboard() {
             });
         } finally {
             setProfileSaving(false);
+        }
+    }
+    async function handleVerificationSubmit() {
+        if (verificationBusy) return;
+
+        const currentStatus = verification.status;
+
+        if (["pending", "under_review", "approved"].includes(currentStatus)) {
+            return;
+        }
+
+        if (currentStatus === "unavailable") {
+            setVerificationNote({
+                type: "error",
+                text: "Refresh your dashboard before submitting verification.",
+            });
+            return;
+        }
+
+        setVerificationNote({ type: "", text: "" });
+
+        if (!verificationFile) {
+            setVerificationNote({
+                type: "error",
+                text: "Please select an identity document to upload.",
+            });
+            return;
+        }
+
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "application/pdf",
+        ];
+
+        if (!allowedTypes.includes(verificationFile.type)) {
+            setVerificationNote({
+                type: "error",
+                text: "Choose a JPEG, PNG, WebP, or PDF document.",
+            });
+            return;
+        }
+
+        if (verificationFile.size > 10 * 1024 * 1024) {
+            setVerificationNote({
+                type: "error",
+                text: "Your document must not exceed 10 MB.",
+            });
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("documentType", verificationDocumentType);
+        formData.append("document", verificationFile);
+
+        setVerificationBusy(true);
+
+        try {
+            const response = await craftad.submitArtisanVerification(
+                token,
+                formData
+            );
+
+            // Fetch the persisted status rather than relying only
+            // on the upload response.
+            setVerification(
+                response?.verification || {
+                    status: "pending",
+                    rejectionReason: null,
+                }
+            );
+
+            setVerificationFile(null);
+
+// Refresh separately. A refresh failure must not turn
+// a successful document upload into a reported failure.
+            try {
+                const refreshed = await craftad.artisanVerification(token);
+
+                if (refreshed?.verification) {
+                    setVerification(refreshed.verification);
+                }
+            } catch {
+                // Keep the successful submission response.
+            }
+
+            setVerificationFile(null);
+
+            setVerificationNote({
+                type: "success",
+                text:
+                    response?.message ||
+                    "Your identity document was submitted successfully.",
+            });
+        } catch (error) {
+            setVerificationNote({
+                type: "error",
+                text:
+                    error?.message ||
+                    "We couldn't submit your identity document. Please try again.",
+            });
+        } finally {
+            setVerificationBusy(false);
         }
     }
 
@@ -489,6 +619,30 @@ export function Dashboard() {
                                     ? "Browse open local jobs, submit competitive quotes, and track your escrow payouts."
                                     : "Post new jobs, compare artisan quotes, and monitor active milestones in one place."}
                             </p>
+                            {isArtisan && (
+                                <div className="flex flex-wrap items-center gap-2 pt-2">
+                                    {!profileLoading &&
+                                        !profileLoadFailed &&
+                                        artisanProfile && (
+                                            <span
+                                                title="Reputation level earned through completed jobs and customer reviews"
+                                                className="inline-flex items-center rounded-full border border-[#D6B47A]/40 bg-[#D6B47A]/15 px-3 py-1.5 text-xs font-semibold text-[#F1D7A8]"
+                                            >
+                    {getTierLabel(artisanProfile.tier)}
+                </span>
+                                        )}
+
+                                    {verification.status === "approved" && (
+                                        <span
+                                            title="Your identity has been verified by Craftad"
+                                            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-300/15 px-3 py-1.5 text-xs font-semibold text-emerald-100"
+                                        >
+                <BadgeCheck size={14} />
+                Identity verified
+            </span>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -819,21 +973,226 @@ export function Dashboard() {
                                     <p className="text-[11px] text-muted">1–200 kilometres</p>
                                 </div>
                             </div>
+                            <div className="space-y-4 rounded-2xl border border-line bg-paper p-5 sm:p-6">
+                                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                                    <div>
+                                        <div className="flex items-center gap-2">
+                                            <UserCheck size={19} className="text-copper" />
+                                            <p className="text-sm font-semibold text-ink">
+                                                Identity verification
+                                            </p>
+                                        </div>
 
-                            <div className="flex flex-col gap-4 rounded-2xl border border-line bg-paper p-4 sm:flex-row sm:items-center sm:justify-between">
-                                <div>
-                                    <p className="text-sm font-semibold text-ink">Identity verification</p>
-                                    <p className="mt-1 text-xs text-muted">Verification status is reviewed by the Craftad team.</p>
+                                        <p className="mt-1 text-xs leading-relaxed text-muted">
+                                            Verify your identity to build trust with customers on Craftad.
+                                            Your document is only accessible to authorised reviewers.
+                                        </p>
+                                    </div>
+
+                                    <span
+                                        className={`inline-flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${
+                                            verification.status === "approved"
+                                                ? "bg-success-soft text-success"
+                                                : verification.status === "rejected"
+                                                    ? "bg-danger-soft text-danger"
+                                                    : ["pending", "under_review"].includes(verification.status)
+                                                        ? "bg-warning-soft text-warning"
+                                                        : "bg-subtle text-muted"
+                                        }`}
+                                    >
+            {verification.status === "approved" && (
+                <BadgeCheck size={15} />
+            )}
+
+                                        {String(
+                                            verification.status || "not_submitted"
+                                        ).replaceAll("_", " ")}
+        </span>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    {verification.status === "approved" ? <BadgeCheck size={18} className="text-success" /> : <UserCheck size={18} className="text-muted" />}
-                                    <span className={`rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${verification.status === "approved" ? "bg-success-soft text-success" : verification.status === "rejected" ? "bg-danger-soft text-danger" : ["pending", "under_review"].includes(verification.status) ? "bg-warning-soft text-warning" : "bg-subtle text-muted"}`}>
-                                        {String(verification.status || "not_submitted").replaceAll("_", " ")}
-                                    </span>
-                                </div>
+
+                                {verification.documentType && (
+                                    <p className="text-xs text-muted">
+                                        Submitted document:{" "}
+                                        <span className="font-semibold capitalize text-ink">
+                {String(verification.documentType).replaceAll("_", " ")}
+            </span>
+
+                                        {verification.submittedAt && (
+                                            <>
+                                                {" "}· Submitted{" "}
+                                                {new Date(verification.submittedAt).toLocaleDateString("en-NG")}
+                                            </>
+                                        )}
+                                    </p>
+                                )}
+
+                                {verification.status === "approved" && (
+                                    <div className="rounded-xl border border-success/20 bg-success-soft p-4">
+                                        <p className="text-sm font-semibold text-success">
+                                            Your identity has been verified.
+                                        </p>
+                                        <p className="mt-1 text-xs text-success">
+                                            Thank you. Your identity verification is complete.
+                                        </p>
+                                    </div>
+                                )}
+
+                                {["pending", "under_review"].includes(verification.status) && (
+                                    <div className="rounded-xl border border-warning/20 bg-warning-soft p-4">
+                                        <p className="text-sm font-semibold text-ink">
+                                            Your document is awaiting review.
+                                        </p>
+                                        <p className="mt-1 text-xs leading-relaxed text-muted">
+                                            The Craftad team is reviewing your submission. You cannot
+                                            submit another document while this review is in progress.
+                                        </p>
+                                    </div>
+                                )}
+
+                                {verification.status === "rejected" && (
+                                    <div className="rounded-xl border border-danger/20 bg-danger-soft p-4">
+                                        <p className="text-sm font-semibold text-danger">
+                                            Your previous submission was rejected.
+                                        </p>
+
+                                        <p className="mt-1 text-xs leading-relaxed text-danger">
+                                            {verification.rejectionReason ||
+                                                "Please submit a valid identity document again."}
+                                        </p>
+
+                                        <p className="mt-2 text-xs text-muted">
+                                            Review the reason above before submitting another document.
+                                        </p>
+                                    </div>
+                                )}
+
+                                {verification.status === "unavailable" && (
+                                    <p className="text-xs text-danger">
+                                        Verification status could not be loaded. Refresh your dashboard
+                                        before submitting a document.
+                                    </p>
+                                )}
+
+                                {!["approved", "pending", "under_review", "unavailable"].includes(
+                                    verification.status
+                                ) && (
+                                    <div className="space-y-4 border-t border-line pt-4">
+                                        <div>
+                                            <h3 className="text-sm font-semibold text-ink">
+                                                {verification.status === "rejected"
+                                                    ? "Submit a new document"
+                                                    : "Submit your identity document"}
+                                            </h3>
+
+                                            <p className="mt-1 text-xs leading-relaxed text-muted">
+                                                Select a government-issued identity document. Make sure
+                                                the image or scan is clear and all details are readable.
+                                            </p>
+                                        </div>
+
+                                        <div className="grid gap-4 sm:grid-cols-2">
+                                            <div className="space-y-1.5">
+                                                <label
+                                                    htmlFor="verification-document-type"
+                                                    className="text-xs font-semibold text-ink"
+                                                >
+                                                    Document type
+                                                </label>
+
+                                                <select
+                                                    id="verification-document-type"
+                                                    value={verificationDocumentType}
+                                                    onChange={(event) =>
+                                                        setVerificationDocumentType(event.target.value)
+                                                    }
+                                                    disabled={verificationBusy}
+                                                    className="min-h-11 w-full rounded-xl border border-line bg-cream px-3.5 text-sm text-ink outline-none focus:border-copper focus:ring-2 focus:ring-copper/15 disabled:opacity-60"
+                                                >
+                                                    <option value="nin">National Identification Number (NIN)</option>
+                                                    <option value="international_passport">
+                                                        International Passport
+                                                    </option>
+                                                    <option value="drivers_license">
+                                                        Driver's Licence
+                                                    </option>
+                                                    <option value="voters_card">
+                                                        Voter's Card
+                                                    </option>
+                                                </select>
+                                            </div>
+
+                                            <div className="space-y-1.5">
+                                                <label
+                                                    htmlFor="verification-document"
+                                                    className="text-xs font-semibold text-ink"
+                                                >
+                                                    Identity document
+                                                </label>
+
+                                                <input
+                                                    key={verificationFile?.name || "verification-empty"}
+                                                    id="verification-document"
+                                                    type="file"
+                                                    accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                                                    disabled={verificationBusy}
+                                                    onChange={(event) => {
+                                                        setVerificationFile(
+                                                            event.target.files?.[0] || null
+                                                        );
+                                                        setVerificationNote({
+                                                            type: "",
+                                                            text: "",
+                                                        });
+                                                    }}
+                                                    className="block min-h-11 w-full rounded-xl border border-line bg-cream p-2 text-xs text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-subtle file:px-3 file:py-2 file:text-xs file:font-semibold file:text-ink disabled:opacity-60"
+                                                />
+
+                                                <p className="text-[11px] text-muted">
+                                                    JPEG, PNG, WebP or PDF. Maximum size: 10 MB.
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        {verificationFile && (
+                                            <div className="rounded-xl bg-subtle p-3">
+                                                <p className="break-all text-xs font-medium text-ink">
+                                                    {verificationFile.name}
+                                                </p>
+                                                <p className="mt-1 text-[11px] text-muted">
+                                                    {(verificationFile.size / (1024 * 1024)).toFixed(2)} MB
+                                                </p>
+                                            </div>
+                                        )}
+
+                                        <button
+                                            type="button"
+                                            onClick={handleVerificationSubmit}
+                                            disabled={verificationBusy || !verificationFile}
+                                            className="inline-flex min-h-11 items-center justify-center rounded-full bg-copper px-6 text-sm font-semibold text-white transition hover:bg-copper-deep disabled:cursor-not-allowed disabled:opacity-50"
+                                        >
+                                            {verificationBusy
+                                                ? "Submitting document…"
+                                                : verification.status === "rejected"
+                                                    ? "Resubmit identity document"
+                                                    : "Submit for verification"}
+                                        </button>
+                                    </div>
+                                )}
+
+                                {verificationNote.text && (
+                                    <p
+                                        role="status"
+                                        aria-live="polite"
+                                        className={`text-sm font-medium ${
+                                            verificationNote.type === "error"
+                                                ? "text-danger"
+                                                : "text-success"
+                                        }`}
+                                    >
+                                        {verificationNote.text}
+                                    </p>
+                                )}
                             </div>
-                            {verification.documentType && <p className="-mt-2 text-xs text-muted">Document: {String(verification.documentType).replaceAll("_", " ")}{verification.submittedAt ? ` · Submitted ${new Date(verification.submittedAt).toLocaleDateString("en-NG")}` : ""}</p>}
-                            {verification.status === "rejected" && verification.rejectionReason && <p className="-mt-2 text-xs text-danger">Reason: {verification.rejectionReason}</p>}
 
                             <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
                                 <button type="submit" disabled={profileSaving || profileLoading || profileLoadFailed} className="inline-flex min-h-11 items-center justify-center rounded-full bg-copper px-6 text-sm font-semibold text-white transition-all hover:bg-copper-deep disabled:cursor-not-allowed disabled:opacity-60">

@@ -69,6 +69,16 @@ const AdminEscrowPage = lazy(() =>
         default: m.AdminEscrowPage,
     }))
 );
+const AdminWithdrawalsPage = lazy(() =>
+    import("./admin/AdminWithdrawalsPage").then((m) => ({
+        default: m.AdminWithdrawalsPage,
+    }))
+);
+const AdminVerificationPage = lazy(() =>
+    import("./admin/AdminVerificationPage").then((m) => ({
+        default: m.AdminVerificationPage,
+    }))
+);
 
 function RouteFallback({ fullScreen = false }) {
     return (
@@ -164,10 +174,12 @@ export default function App() {
                                     />
                                     <Route path="dashboard" element={<AdminDashboard />} />
                                     <Route path="users" element={<AdminUsers />} />
+                                    <Route path="verification" element={<AdminVerificationPage />} />
                                     <Route
                                         path="transactions"
                                         element={<AdminTransactionsPage />}
                                     />
+                                    <Route path="withdrawals" element={<AdminWithdrawalsPage />} />
                                     <Route path="escrows" element={<AdminEscrowPage />} />
                                     <Route path="register" element={<AdminRegister />} />
                                 </Route>

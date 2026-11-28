@@ -5,22 +5,45 @@ import { useAdminSession } from "./AdminSession.jsx";
 
 export function AdminStatsHeader() {
     const { token } = useAdminSession();
-    const [stats, setStats] = useState({ totalUsers: 0, activeEscrows: 0, totalVolume: 0 });
+    const [stats, setStats] = useState({
+        totalUsers: 0,
+        activeEscrows: 0,
+        totalVolume: 0
+    });
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        if (!token) return;
-        craftad.adminStats(token)
+        if (!token) {
+            setLoading(false);
+            return;
+        }
+
+        let cancelled = false;
+
+        craftad.adminDashboardStats(token)
             .then((res) => {
-                const data = res.stats || res.data || res;
+                if (cancelled) return;
+
+                const data = res.stats || {};
+
                 setStats({
-                    totalUsers: data.totalUsers || 0,
-                    activeEscrows: data.activeEscrows || 0,
-                    totalVolume: data.totalVolume || 0
+                    totalUsers: data.totalUsers ?? 0,
+                    activeEscrows: data.activeEscrowsCount ?? 0,
+                    totalVolume: data.totalVolume ?? 0
                 });
             })
-            .catch((err) => console.error("Failed to load admin stats:", err))
-            .finally(() => setLoading(false));
+            .catch((err) => {
+                if (!cancelled) {
+                    console.error("Failed to load admin stats:", err);
+                }
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+
+        return () => {
+            cancelled = true;
+        };
     }, [token]);
 
     return (
@@ -28,12 +51,14 @@ export function AdminStatsHeader() {
             <div className="rounded-[1.75rem] border border-line bg-cream p-6 shadow-sm">
                 <div className="flex items-center justify-between">
                     <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.15em] text-muted">Total Users</p>
+                        <p className="text-xs font-semibold uppercase tracking-[0.15em] text-muted">
+                            Total Users
+                        </p>
                         <p className="mt-2 font-display text-3xl font-bold text-ink">
                             {loading ? "—" : stats.totalUsers.toLocaleString()}
                         </p>
                     </div>
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-paper border border-line text-copper">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-line bg-paper text-copper">
                         <Users size={22} />
                     </div>
                 </div>
@@ -42,12 +67,14 @@ export function AdminStatsHeader() {
             <div className="rounded-[1.75rem] border border-line bg-cream p-6 shadow-sm">
                 <div className="flex items-center justify-between">
                     <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.15em] text-muted">Active Escrows</p>
+                        <p className="text-xs font-semibold uppercase tracking-[0.15em] text-muted">
+                            Active Escrows
+                        </p>
                         <p className="mt-2 font-display text-3xl font-bold text-ink">
                             {loading ? "—" : stats.activeEscrows.toLocaleString()}
                         </p>
                     </div>
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-paper border border-line text-copper">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-line bg-paper text-copper">
                         <ShieldCheck size={22} />
                     </div>
                 </div>
@@ -56,12 +83,14 @@ export function AdminStatsHeader() {
             <div className="rounded-[1.75rem] border border-line bg-cream p-6 shadow-sm">
                 <div className="flex items-center justify-between">
                     <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.15em] text-muted">Platform Volume</p>
+                        <p className="text-xs font-semibold uppercase tracking-[0.15em] text-muted">
+                            Platform Volume
+                        </p>
                         <p className="mt-2 font-display text-3xl font-bold text-ink">
                             {loading ? "—" : `₦${stats.totalVolume.toLocaleString()}`}
                         </p>
                     </div>
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-paper border border-line text-copper">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-line bg-paper text-copper">
                         <Wallet size={22} />
                     </div>
                 </div>

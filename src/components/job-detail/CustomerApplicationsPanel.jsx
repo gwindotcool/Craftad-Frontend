@@ -1,7 +1,10 @@
 import {
+    BadgeCheck,
+    BriefcaseBusiness,
     CheckCircle2,
     MessageSquare,
     Sparkles,
+    Star,
     UserCheck,
     XCircle,
 } from "lucide-react";
@@ -23,6 +26,17 @@ function getAppBadgeStyle(status) {
         default:
             return "bg-subtle text-muted border-line";
     }
+}
+
+function getTierLabel(tier) {
+    const tierLabels = {
+        starter: "Rising Artisan",
+        developing_professional: "Developing Professional",
+        professional: "Expert Artisan",
+        elite: "Elite Artisan",
+    };
+
+    return tierLabels[tier] || "Rising Artisan";
 }
 
 export function CustomerApplicationsPanel({
@@ -128,6 +142,42 @@ export function CustomerApplicationsPanel({
                                             >
                         {(app.status || "pending").replaceAll("_", " ")}
                       </span>
+                                            {(() => {
+                                                const reputation = app.artisan?.reputation;
+
+                                                return (
+                                                    <div className="mt-2 space-y-2">
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center rounded-full border border-copper/25 bg-copper/10 px-2.5 py-1 text-[10px] font-semibold text-copper">
+                    {getTierLabel(reputation?.tier)}
+                </span>
+
+                                                            {reputation?.isIdentityVerified && (
+                                                                <span
+                                                                    title="Identity verified by Craftad"
+                                                                    className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-1 text-[10px] font-semibold text-success"
+                                                                >
+                        <BadgeCheck size={12} />
+                        Identity verified
+                    </span>
+                                                            )}
+                                                        </div>
+
+                                                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
+                <span className="inline-flex items-center gap-1">
+                    <Star size={12} className="fill-current text-warning" />
+                    {Number(reputation?.ratingAverage || 0).toFixed(1)}
+                    {" "}({reputation?.totalReviews || 0} reviews)
+                </span>
+
+                                                            <span className="inline-flex items-center gap-1">
+                    <BriefcaseBusiness size={12} />
+                                                                {reputation?.totalJobsCompleted || 0} verified jobs
+                </span>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })()}
                                         </div>
                                     </div>
 

@@ -76,7 +76,7 @@ function getTxStatusBadge(status) {
 }
 
 export function WalletPage() {
-    const { token, user } = useSession();
+    const { token } = useSession();
 
     const [balance, setBalance] = useState(null);
     const [txs, setTxs] = useState([]);
@@ -131,6 +131,85 @@ export function WalletPage() {
             setError(err instanceof Error ? err.message : "Unable to load wallet.")
         );
     }, [load]);
+    useEffect(() => {
+        if (!token) return;
+
+        const params = new URLSearchParams(window.location.search);
+
+        // Paystack may include either or both query parameters.
+        const reference =
+            params.get("reference") || params.get("trxref");
+
+        if (!reference) return;
+
+        let active = true;
+
+        setError("");
+        setNote("Confirming your Paystack payment...");
+        setLoadingAction("fund");
+
+        const removePaymentReferenceFromUrl = () => {
+            const updatedParams = new URLSearchParams(
+                window.location.search
+            );
+
+            updatedParams.delete("reference");
+            updatedParams.delete("trxref");
+
+            const remainingQuery = updatedParams.toString();
+
+            const cleanUrl =
+                window.location.pathname +
+                (remainingQuery ? `?${remainingQuery}` : "") +
+                window.location.hash;
+
+            window.history.replaceState({}, document.title, cleanUrl);
+        };
+
+        (async () => {
+            try {
+                const result = await craftad.verifyWalletFunding(
+                    token,
+                    reference
+                );
+
+                if (!active) return;
+
+                // Refresh the wallet and transaction history after verification.
+                await load(true);
+
+                if (!active) return;
+
+                if (result?.credited) {
+                    setNote(
+                        "Payment confirmed. Your Craftad wallet has been credited."
+                    );
+                } else {
+                    setNote(
+                        result?.message ||
+                        "Payment has not yet been confirmed. Your wallet has not been credited."
+                    );
+                }
+            } catch (err) {
+                if (!active) return;
+
+                setError(
+                    err instanceof Error
+                        ? err.message
+                        : "Unable to verify your payment. Please refresh and try again."
+                );
+            } finally {
+                if (active) {
+                    setLoadingAction("");
+                    removePaymentReferenceFromUrl();
+                }
+            }
+        })();
+
+        return () => {
+            active = false;
+        };
+    }, [token, load]);
 
     const filteredTxs = useMemo(() => {
         if (txFilter === "all") return txs;
@@ -161,65 +240,20 @@ export function WalletPage() {
 
         try {
             if (kind === "fund") {
-                const publicKey = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY;
-                if (!publicKey) {
+                const initialized = await craftad.fund(token, value);
+
+                const authorizationUrl =
+                    initialized?.data?.authorizationUrl;
+
+                if (!authorizationUrl) {
                     throw new Error(
-                        "Paystack public key is missing from environment variables."
+                        "Paystack did not return a checkout URL. Please try again."
                     );
                 }
 
-                if (!window.PaystackPop) {
-                    throw new Error(
-                        "Paystack SDK failed to load. Please check your internet connection and refresh."
-                    );
-                }
-
-                const handler = window.PaystackPop.setup({
-                    key: publicKey,
-                    email: user?.email || "customer@craftad.ng",
-                    amount: Math.round(value * 100), // Convert Naira to integer Kobo
-                    currency: "NGN",
-                    metadata: {
-                        userId: user?._id || user?.id,
-                        custom_fields: [
-                            {
-                                display_name: "Wallet Funding",
-                                variable_name: "wallet_funding",
-                                value,
-                            },
-                        ],
-                    },
-                    onClose: function () {
-                        setLoadingAction("");
-                        setNote("Payment window closed.");
-                    },
-                    callback: function (response) {
-                        setNote(
-                            `Payment received (Ref: ${response.reference}). Syncing your wallet balance...`
-                        );
-
-                        (async () => {
-                            try {
-                                await craftad.fund(token, value, response.reference);
-                                setAmount("");
-                                await load(true);
-                                setNote(
-                                    `${formatNaira(value)} has been credited to your Craftad wallet.`
-                                );
-                            } catch (err) {
-                                setError(
-                                    `Payment succeeded, but wallet sync failed: ${
-                                        err instanceof Error ? err.message : String(err)
-                                    }`
-                                );
-                            } finally {
-                                setLoadingAction("");
-                            }
-                        })();
-                    },
-                });
-
-                handler.openIframe();
+                // Continue using the exact payment initialized by our backend.
+                window.location.assign(authorizationUrl);
+                return;
             } else {
                 await craftad.withdraw(token, value);
                 setNote(

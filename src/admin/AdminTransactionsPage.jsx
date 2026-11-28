@@ -1,201 +1,391 @@
+
 import { useEffect, useState } from "react";
-import { RefreshCw, ArrowUpRight, ArrowDownLeft, Search, Filter, AlertTriangle } from "lucide-react";
+import {
+    RefreshCw,
+    Search,
+    Filter,
+    AlertTriangle,
+    ChevronLeft,
+    ChevronRight,
+} from "lucide-react";
 import { useAdminSession } from "./AdminSession";
 
-function formatTransactionDate(date) {
-    if (!date) return "Date unavailable";
+const API_BASE = "https://craftad-lite-2.onrender.com";
+const PAGE_SIZE = 20;
 
-    const parsedDate = new Date(date);
+const TRANSACTION_TYPES = [
+    "wallet_fund",
+    "withdrawal",
+    "job_payment_escrow",
+    "job_payment_release",
+    "platform_fee",
+    "escrow_refund",
+    "escrow_funded",
+    "withdrawal_refund",
+];
 
-    if (Number.isNaN(parsedDate.getTime())) {
+const STATUSES = ["pending", "successful", "failed", "requires_review"];
+
+function formatDate(date) {
+    if (!date || Number.isNaN(new Date(date).getTime())) {
         return "Date unavailable";
     }
 
-    return parsedDate.toLocaleString("en-NG", {
+    return new Date(date).toLocaleString("en-NG", {
         day: "numeric",
         month: "short",
         year: "numeric",
         hour: "2-digit",
         minute: "2-digit",
-        hour12: true,
     });
 }
 
-const API_BASE = "https://craftad-lite-2.onrender.com";
+function formatAmount(amount) {
+    return `₦${Number(amount || 0).toLocaleString("en-NG", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    })}`;
+}
+
+function StatusBadge({ status }) {
+    const styles = {
+        pending: "bg-amber-500/10 text-amber-700",
+        successful: "bg-emerald-500/10 text-emerald-700",
+        failed: "bg-rose-500/10 text-rose-700",
+        requires_review: "bg-orange-500/10 text-orange-800",
+    };
+
+    return (
+        <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+            styles[status] || "bg-paper text-muted"
+        }`}>
+            {(status || "unknown").replaceAll("_", " ")}
+        </span>
+    );
+}
 
 export function AdminTransactionsPage() {
     const { token } = useAdminSession();
+
     const [transactions, setTransactions] = useState([]);
+    const [pagination, setPagination] = useState({
+        page: 1,
+        limit: PAGE_SIZE,
+        total: 0,
+        totalPages: 0,
+    });
+    const [searchTerm, setSearchTerm] = useState("");
+    const [typeFilter, setTypeFilter] = useState("all");
+    const [statusFilter, setStatusFilter] = useState("all");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-
-    // Filtering and Search State
-    const [searchTerm, setSearchTerm] = useState("");
-    const [typeFilter, setTypeFilter] = useState("all"); // "all", "credit", "debit"
-
-    async function fetchTransactions() {
-        setLoading(true);
-        setError("");
-        try {
-            const res = await fetch(`${API_BASE}/api/admin/transactions`, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
-            const data = await res.json();
-            if (!res.ok || !data.success) {
-                throw new Error(data.message || "Failed to fetch transactions");
-            }
-            setTransactions(data.transactions || []);
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "Could not load transactions");
-        } finally {
-            setLoading(false);
-        }
-    }
+    const [refreshKey, setRefreshKey] = useState(0);
 
     useEffect(() => {
-        if (token) fetchTransactions();
-    }, [token]);
+        if (!token) return undefined;
 
-    // Filter transactions based on search query and type
-    const filteredTransactions = transactions.filter((tx) => {
-        const matchesSearch =
-            tx.reference?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            tx.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            tx.user?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            tx.user?.email?.toLowerCase().includes(searchTerm.toLowerCase());
+        let cancelled = false;
 
-        const matchesType = typeFilter === "all" || tx.type === typeFilter;
+        const timeoutId = setTimeout(async () => {
+            setLoading(true);
+            setError("");
 
-        return matchesSearch && matchesType;
-    });
+            try {
+                const params = new URLSearchParams({
+                    page: String(pagination.page),
+                    limit: String(PAGE_SIZE),
+                });
 
-    const totalVolume = filteredTransactions.reduce((sum, tx) => sum + (tx.amount || 0), 0);
+                if (typeFilter !== "all") params.set("type", typeFilter);
+                if (statusFilter !== "all") params.set("status", statusFilter);
+                if (searchTerm.trim()) params.set("search", searchTerm.trim());
+
+                const response = await fetch(
+                    `${API_BASE}/api/admin/transactions?${params.toString()}`,
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token}`,
+                        },
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    throw new Error(data.message || "Failed to load transactions.");
+                }
+
+                if (!cancelled) {
+                    setTransactions(data.transactions || []);
+                    setPagination(data.pagination || {
+                        page: 1,
+                        limit: PAGE_SIZE,
+                        total: data.count || 0,
+                        totalPages: 1,
+                    });
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    setError(
+                        err instanceof Error
+                            ? err.message
+                            : "Could not load transactions."
+                    );
+                }
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        }, 300);
+
+        return () => {
+            cancelled = true;
+            clearTimeout(timeoutId);
+        };
+    }, [
+        token,
+        pagination.page,
+        typeFilter,
+        statusFilter,
+        searchTerm,
+        refreshKey,
+    ]);
+
+    function updateFilter(setter, value) {
+        setter(value);
+        setPagination((current) => ({ ...current, page: 1 }));
+    }
+
+    const pageVolume = transactions.reduce(
+        (total, transaction) => total + Number(transaction.amount || 0),
+        0
+    );
 
     return (
-        <div className="space-y-8 pb-12">
+        <div className="space-y-7 pb-12">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-copper">ADMINISTRATION</p>
-                    <h1 className="mt-1 font-display text-3xl tracking-tight text-ink">Marketplace Transactions</h1>
-                    <p className="mt-1 text-sm text-muted">Inspect platform financial ledger, wallet movements, and funding logs.</p>
+                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-copper">
+                        Administration
+                    </p>
+                    <h1 className="mt-1 font-display text-3xl tracking-tight text-ink">
+                        Marketplace Transactions
+                    </h1>
+                    <p className="mt-1 text-sm text-muted">
+                        Review wallet activity and marketplace financial records.
+                    </p>
                 </div>
+
                 <button
-                    onClick={fetchTransactions}
+                    type="button"
+                    onClick={() => setRefreshKey((value) => value + 1)}
                     disabled={loading}
-                    className="inline-flex items-center gap-2 self-start rounded-full border border-line bg-cream px-5 py-2.5 text-sm font-medium text-ink transition hover:border-copper disabled:opacity-50 shadow-sm"
+                    className="inline-flex items-center justify-center gap-2 self-start rounded-full border border-line bg-cream px-5 py-2.5 text-sm font-medium text-ink shadow-sm transition hover:border-copper disabled:opacity-50"
                 >
                     <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
-                    <span>Refresh Ledger</span>
+                    Refresh ledger
                 </button>
             </div>
 
             {error && (
                 <div className="flex items-center gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-5 py-4 text-sm text-rose-800">
-                    <AlertTriangle size={18} className="shrink-0 text-rose-600" />
+                    <AlertTriangle size={18} className="shrink-0" />
                     <span>{error}</span>
                 </div>
             )}
 
-            {/* Filter & Search Bar */}
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-3xl border border-line bg-cream p-5 shadow-sm">
-                <div className="relative flex-1 max-w-md">
-                    <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted" />
+            <section className="space-y-4 rounded-3xl border border-line bg-cream p-5 shadow-sm">
+                <div className="relative max-w-xl">
+                    <Search
+                        size={18}
+                        className="absolute left-4 top-1/2 -translate-y-1/2 text-muted"
+                    />
                     <input
-                        type="text"
-                        placeholder="Search by reference, description, or user..."
+                        type="search"
                         value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full rounded-full border border-line bg-paper py-2.5 pl-11 pr-4 text-sm text-ink placeholder:text-muted focus:border-copper focus:outline-none"
+                        onChange={(event) =>
+                            updateFilter(setSearchTerm, event.target.value)
+                        }
+                        placeholder="Search reference, description, name or email..."
+                        className="w-full rounded-full border border-line bg-paper py-3 pl-11 pr-4 text-sm text-ink outline-none focus:border-copper"
                     />
                 </div>
 
-                <div className="flex items-center gap-2">
-                    <Filter size={16} className="text-muted ml-1" />
-                    <span className="text-xs font-semibold uppercase tracking-wider text-muted mr-1">Type:</span>
-                    {["all", "credit", "debit"].map((type) => (
-                        <button
-                            key={type}
-                            onClick={() => setTypeFilter(type)}
-                            className={`rounded-full px-4 py-1.5 text-xs font-semibold capitalize transition ${
-                                typeFilter === type
-                                    ? "bg-ink text-cream shadow-sm"
-                                    : "border border-line bg-paper text-muted hover:text-ink"
-                            }`}
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="space-y-2">
+                        <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
+                            <Filter size={14} /> Transaction type
+                        </span>
+                        <select
+                            value={typeFilter}
+                            onChange={(event) =>
+                                updateFilter(setTypeFilter, event.target.value)
+                            }
+                            className="w-full rounded-xl border border-line bg-paper px-4 py-3 text-sm text-ink outline-none focus:border-copper"
                         >
-                            {type}
-                        </button>
-                    ))}
+                            <option value="all">All transaction types</option>
+                            {TRANSACTION_TYPES.map((type) => (
+                                <option key={type} value={type}>
+                                    {type.replaceAll("_", " ")}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+
+                    <label className="space-y-2">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-muted">
+                            Transaction status
+                        </span>
+                        <select
+                            value={statusFilter}
+                            onChange={(event) =>
+                                updateFilter(setStatusFilter, event.target.value)
+                            }
+                            className="w-full rounded-xl border border-line bg-paper px-4 py-3 text-sm text-ink outline-none focus:border-copper"
+                        >
+                            <option value="all">All statuses</option>
+                            {STATUSES.map((status) => (
+                                <option key={status} value={status}>
+                                    {status.replaceAll("_", " ")}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
                 </div>
-            </div>
+            </section>
 
-            {/* Summary Bar */}
-            <div className="flex items-center justify-between rounded-2xl border border-line bg-cream px-6 py-4 text-sm shadow-sm">
-                <span className="text-muted">Showing <strong className="text-ink">{filteredTransactions.length}</strong> transactions</span>
-                <span className="text-muted">Filtered Volume: <strong className="font-display text-ink text-base">₦{totalVolume.toLocaleString()}</strong></span>
-            </div>
+            <section className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-2xl border border-line bg-cream p-5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+                        Matching transactions
+                    </p>
+                    <p className="mt-2 font-display text-2xl font-bold text-ink">
+                        {pagination.total.toLocaleString()}
+                    </p>
+                </div>
+                <div className="rounded-2xl border border-line bg-cream p-5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+                        Sum of displayed transaction amounts
+                    </p>
+                    <p className="mt-2 font-display text-2xl font-bold text-ink">
+                        {formatAmount(pageVolume)}
+                    </p>
+                </div>
+            </section>
 
-            {/* Transactions Table */}
-            <div className="overflow-hidden rounded-[2rem] border border-line bg-cream shadow-sm">
+            <section className="overflow-hidden rounded-[2rem] border border-line bg-cream shadow-sm">
+                <div className="flex items-center justify-between border-b border-line px-5 py-4">
+                    <h2 className="font-semibold text-ink">Transaction records</h2>
+                    <span className="text-xs text-muted">
+                        Page {pagination.page} of {Math.max(pagination.totalPages, 1)}
+                    </span>
+                </div>
+
                 <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
+                    <table className="w-full min-w-[850px] border-collapse text-left">
                         <thead>
                         <tr className="border-b border-line bg-paper/50 text-xs font-semibold uppercase tracking-wider text-muted">
-                            <th className="px-6 py-4">Reference & Description</th>
-                            <th className="px-6 py-4">User</th>
-                            <th className="px-6 py-4">Type</th>
-                            <th className="px-6 py-4">Amount</th>
-                            <th className="px-6 py-4 text-right">Date</th>
+                            <th className="px-5 py-4">Reference</th>
+                            <th className="px-5 py-4">User</th>
+                            <th className="px-5 py-4">Type</th>
+                            <th className="px-5 py-4">Status</th>
+                            <th className="px-5 py-4">Amount</th>
+                            <th className="px-5 py-4 text-right">Date</th>
                         </tr>
                         </thead>
                         <tbody className="divide-y divide-line text-sm">
                         {loading && transactions.length === 0 ? (
                             <tr>
-                                <td colSpan="5" className="px-6 py-12 text-center text-muted">
-                                    Loading ledger entries from database...
+                                <td colSpan="6" className="px-5 py-14 text-center text-muted">
+                                    Loading transaction records...
                                 </td>
                             </tr>
-                        ) : filteredTransactions.length === 0 ? (
+                        ) : transactions.length === 0 ? (
                             <tr>
-                                <td colSpan="5" className="px-6 py-12 text-center text-muted">
-                                    No matching transactions found.
+                                <td colSpan="6" className="px-5 py-14 text-center text-muted">
+                                    {error ? "Transactions could not be loaded." : "No matching transactions found."}
                                 </td>
                             </tr>
                         ) : (
-                            filteredTransactions.map((tx) => {
-                                const isCredit = tx.type === "credit";
-
-                                return (
-                                    <tr key={tx._id} className="transition-colors hover:bg-paper/40">
-                                        <td className="px-6 py-4">
-                                            <div className="font-mono text-xs font-semibold text-ink">{tx.reference}</div>
-                                            <div className="text-xs text-muted mt-0.5">{tx.description || "Platform transaction"}</div>
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            <div className="text-xs font-medium text-ink">{tx.user?.name || tx.user?.fullName || "User"}</div>
-                                            <div className="text-xs text-muted mt-0.5">{tx.user?.email || "No email"}</div>
-                                        </td>
-                                        <td className="px-6 py-4">
-                                                <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider ${
-                                                    isCredit ? "bg-emerald-500/10 text-emerald-700" : "bg-rose-500/10 text-rose-700"
-                                                }`}>
-                                                    {isCredit ? <ArrowDownLeft size={12} /> : <ArrowUpRight size={12} />}
-                                                    {tx.type}
-                                                </span>
-                                        </td>
-                                        <td className="px-6 py-4 font-display font-bold text-ink">
-                                            ₦{(tx.amount || 0).toLocaleString()}
-                                        </td>
-                                        <td className="px-6 py-4 text-right text-xs text-muted">
-                                            {formatTransactionDate(tx.createdAt)}
-                                        </td>
-                                    </tr>
-                                );
-                            })
+                            transactions.map((transaction) => (
+                                <tr key={transaction._id} className="transition-colors hover:bg-paper/40">
+                                    <td className="max-w-xs px-5 py-4">
+                                        <p className="break-all font-mono text-xs font-semibold text-ink">
+                                            {transaction.reference}
+                                        </p>
+                                        <p className="mt-1 text-xs text-muted">
+                                            {transaction.description || "Marketplace transaction"}
+                                        </p>
+                                    </td>
+                                    <td className="px-5 py-4">
+                                        <p className="font-medium text-ink">
+                                            {transaction.user?.fullName || "Unknown user"}
+                                        </p>
+                                        <p className="mt-1 text-xs text-muted">
+                                            {transaction.user?.email || "No email"}
+                                        </p>
+                                        <p className="mt-1 text-xs capitalize text-muted">
+                                            {transaction.user?.role || "Unknown role"}
+                                        </p>
+                                    </td>
+                                    <td className="px-5 py-4">
+                                            <span className="rounded-lg bg-paper px-2.5 py-1.5 text-xs font-medium text-ink">
+                                                {transaction.type.replaceAll("_", " ")}
+                                            </span>
+                                    </td>
+                                    <td className="px-5 py-4">
+                                        <StatusBadge status={transaction.status} />
+                                    </td>
+                                    <td className="whitespace-nowrap px-5 py-4 font-semibold text-ink">
+                                        {formatAmount(transaction.amount)}
+                                    </td>
+                                    <td className="whitespace-nowrap px-5 py-4 text-right text-xs text-muted">
+                                        {formatDate(transaction.createdAt)}
+                                    </td>
+                                </tr>
+                            ))
                         )}
                         </tbody>
                     </table>
                 </div>
-            </div>
+
+                <div className="flex flex-col gap-3 border-t border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-xs text-muted">
+                        Showing {transactions.length} of {pagination.total} matching records
+                    </p>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            disabled={loading || pagination.page <= 1}
+                            onClick={() =>
+                                setPagination((current) => ({
+                                    ...current,
+                                    page: current.page - 1,
+                                }))
+                            }
+                            className="inline-flex items-center gap-1 rounded-full border border-line px-4 py-2 text-sm text-ink hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                            <ChevronLeft size={16} /> Previous
+                        </button>
+                        <button
+                            type="button"
+                            disabled={
+                                loading ||
+                                pagination.page >= pagination.totalPages ||
+                                pagination.totalPages === 0
+                            }
+                            onClick={() =>
+                                setPagination((current) => ({
+                                    ...current,
+                                    page: current.page + 1,
+                                }))
+                            }
+                            className="inline-flex items-center gap-1 rounded-full border border-line px-4 py-2 text-sm text-ink hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                            Next <ChevronRight size={16} />
+                        </button>
+                    </div>
+                </div>
+            </section>
         </div>
     );
 }

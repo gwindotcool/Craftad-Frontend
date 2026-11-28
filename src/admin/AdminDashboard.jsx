@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { TrendingUp, ShieldCheck, Users, DollarSign, RefreshCw } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { useAdminSession } from "./AdminSession";
+import { craftad } from "../api";
 
 const API_BASE = "https://craftad-lite-2.onrender.com";
 
@@ -17,22 +18,30 @@ export function AdminDashboard() {
     const [loading, setLoading] = useState(true);
 
     async function fetchDashboardStats() {
+        if (!token) return;
+
         setLoading(true);
+
         try {
-            const res = await fetch(`${API_BASE}/api/admin/dashboard-stats`, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
-            const data = await res.json();
-            if (res.ok && data.success) {
-                setStats(data.stats);
+            const res = await craftad.adminDashboardStats(token);
+
+            if (res.success && res.stats) {
+                setStats({
+                    totalUsers: res.stats.totalUsers ?? 0,
+                    activeEscrowsCount: res.stats.activeEscrowsCount ?? 0,
+                    totalVolume: res.stats.totalVolume ?? 0,
+                    totalFees: res.stats.totalFees ?? 0,
+                    chartData: Array.isArray(res.stats.chartData)
+                        ? res.stats.chartData
+                        : []
+                });
             }
         } catch (err) {
-            console.error("Failed to load dashboard stats", err);
+            console.error("Failed to load dashboard stats:", err);
         } finally {
             setLoading(false);
         }
     }
-
     useEffect(() => {
         if (token) fetchDashboardStats();
     }, [token]);

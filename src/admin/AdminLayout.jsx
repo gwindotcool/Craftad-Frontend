@@ -15,8 +15,16 @@ export function AdminLayout() {
             path: "/admin/users",
         },
         {
+            label: "Verification",
+            path: "/admin/verification",
+        },
+        {
             label: "Transactions",
             path: "/admin/transactions",
+        },
+        {
+            label: "Withdrawals",
+            path: "/admin/withdrawals",
         },
         {
             label: "Escrow & Revenue",
