@@ -44,6 +44,20 @@ function formatAmount(amount) {
         maximumFractionDigits: 2,
     })}`;
 }
+function getAdminRole(token) {
+    try {
+        const payload = token.split(".")[1]
+            .replace(/-/g, "+")
+            .replace(/_/g, "/");
+
+        const paddedPayload =
+            payload + "=".repeat((4 - (payload.length % 4)) % 4);
+
+        return JSON.parse(atob(paddedPayload)).role;
+    } catch {
+        return null;
+    }
+}
 
 function WithdrawalStatus({ status }) {
     const config = {
@@ -99,6 +113,13 @@ function TransferStatus({ status }) {
 
 export function AdminWithdrawalsPage() {
     const { token } = useAdminSession();
+    const isSuperAdmin = getAdminRole(token) === "super_admin";
+
+    const [reconcilingReference, setReconcilingReference] = useState("");
+    const [actionNotice, setActionNotice] = useState({
+        type: "",
+        text: "",
+    });
 
     const [withdrawals, setWithdrawals] = useState([]);
     const [pagination, setPagination] = useState({
@@ -189,6 +210,69 @@ export function AdminWithdrawalsPage() {
         setter(value);
         setPagination((current) => ({ ...current, page: 1 }));
     }
+    async function handleReconcile(withdrawal) {
+        if (
+            !isSuperAdmin ||
+            reconcilingReference ||
+            withdrawal.status !== "requires_review"
+        ) {
+            return;
+        }
+
+        const confirmed = window.confirm(
+            `Verify withdrawal ${withdrawal.reference} with Paystack?\n\n` +
+            "If Paystack confirms that the transfer failed or was reversed, " +
+            "Craftad will return the reserved funds to the user's wallet. " +
+            "A pending or mismatched transfer will remain under review."
+        );
+
+        if (!confirmed) return;
+
+        setReconcilingReference(withdrawal.reference);
+        setActionNotice({ type: "", text: "" });
+
+        try {
+            const response = await fetch(
+                `${API_BASE}/api/admin/transactions/withdrawals/${encodeURIComponent(
+                    withdrawal.reference
+                )}/reconcile`,
+                {
+                    method: "POST",
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                        "Content-Type": "application/json",
+                    },
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok || !data.success) {
+                throw new Error(
+                    data.message || "Withdrawal reconciliation failed."
+                );
+            }
+
+            setActionNotice({
+                type:
+                    data.reconciled || data.alreadyResolved
+                        ? "success"
+                        : "warning",
+                text: data.message,
+            });
+
+            setRefreshKey((value) => value + 1);
+        } catch (error) {
+            setActionNotice({
+                type: "error",
+                text:
+                    error.message ||
+                    "Unable to reconcile this withdrawal. Please try again.",
+            });
+        } finally {
+            setReconcilingReference("");
+        }
+    }
 
     const reviewCount = withdrawals.filter(
         (withdrawal) => withdrawal.status === "requires_review"
@@ -234,6 +318,21 @@ export function AdminWithdrawalsPage() {
                 <div className="flex items-center gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-5 py-4 text-sm text-rose-800">
                     <AlertTriangle size={18} className="shrink-0" />
                     <span>{error}</span>
+                </div>
+            )}
+            {actionNotice.text && (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    className={`rounded-2xl border px-5 py-4 text-sm font-medium ${
+                        actionNotice.type === "success"
+                            ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-800"
+                            : actionNotice.type === "error"
+                                ? "border-rose-500/20 bg-rose-500/10 text-rose-800"
+                                : "border-amber-500/20 bg-amber-500/10 text-amber-800"
+                    }`}
+                >
+                    {actionNotice.text}
                 </div>
             )}
 
@@ -323,7 +422,7 @@ export function AdminWithdrawalsPage() {
                 </div>
 
                 <div className="overflow-x-auto">
-                    <table className="w-full min-w-[1050px] border-collapse text-left">
+                    <table className="w-full min-w-[1200px] border-collapse text-left">
                         <thead>
                         <tr className="border-b border-line bg-paper/50 text-xs font-semibold uppercase tracking-wider text-muted">
                             <th className="px-5 py-4">User</th>
@@ -332,19 +431,21 @@ export function AdminWithdrawalsPage() {
                             <th className="px-5 py-4">Craftad status</th>
                             <th className="px-5 py-4">Paystack status</th>
                             <th className="px-5 py-4">Requested</th>
+                            <th className="px-5 py-4">Admin action</th>
                         </tr>
                         </thead>
 
                         <tbody className="divide-y divide-line text-sm">
                         {loading && withdrawals.length === 0 ? (
                             <tr>
-                                <td colSpan="6" className="px-5 py-14 text-center text-muted">
+                                <td colSpan="7" className="px-5 py-14 text-center text-muted">
                                     Loading withdrawal records...
                                 </td>
+
                             </tr>
                         ) : withdrawals.length === 0 ? (
                             <tr>
-                                <td colSpan="6" className="px-5 py-14 text-center text-muted">
+                                <td colSpan="7" className="px-5 py-14 text-center text-muted">
                                     {error ? "Withdrawals could not be loaded." : "No matching withdrawal requests found."}
                                 </td>
                             </tr>
@@ -399,6 +500,34 @@ export function AdminWithdrawalsPage() {
                                     <td className="whitespace-nowrap px-5 py-4 text-xs text-muted">
                                         {formatDate(withdrawal.createdAt)}
                                     </td>
+                                    <td className="px-5 py-4">
+                                        {isSuperAdmin && withdrawal.status === "requires_review" ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleReconcile(withdrawal)}
+                                                disabled={Boolean(reconcilingReference) || loading}
+                                                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-[#20382D] px-4 text-xs font-semibold text-white transition hover:bg-[#172A22] disabled:cursor-not-allowed disabled:opacity-50"
+                                            >
+                                                <RefreshCw
+                                                    size={14}
+                                                    className={
+                                                        reconcilingReference === withdrawal.reference
+                                                            ? "animate-spin"
+                                                            : ""
+                                                    }
+                                                />
+                                                {reconcilingReference === withdrawal.reference
+                                                    ? "Checking Paystack…"
+                                                    : "Verify with Paystack"}
+                                            </button>
+                                        ) : (
+                                            <span className="text-xs text-muted">
+            {withdrawal.status === "requires_review"
+                ? "Super admin only"
+                : "—"}
+        </span>
+                                        )}
+                                    </td>
                                 </tr>
                             ))
                         )}
@@ -448,9 +577,10 @@ export function AdminWithdrawalsPage() {
             </section>
 
             <p className="text-xs leading-relaxed text-muted">
-                Withdrawal records are read-only here. Paystack webhooks determine
-                settlement outcomes. Requests requiring review must be reconciled
-                before any financial action is taken.
+                Moderators can view withdrawal records. Super admins can verify
+                flagged transfers directly with Paystack. Confirmed failed or reversed
+                transfers are refunded exactly once. Pending, unavailable or mismatched
+                transfers remain under review.
             </p>
         </div>
     );
