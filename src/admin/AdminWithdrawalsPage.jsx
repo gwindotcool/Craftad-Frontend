@@ -214,7 +214,7 @@ export function AdminWithdrawalsPage() {
         if (
             !isSuperAdmin ||
             reconcilingReference ||
-            withdrawal.status !== "requires_review"
+            !["pending", "requires_review"].includes(withdrawal.status)
         ) {
             return;
         }
@@ -501,7 +501,8 @@ export function AdminWithdrawalsPage() {
                                         {formatDate(withdrawal.createdAt)}
                                     </td>
                                     <td className="px-5 py-4">
-                                        {isSuperAdmin && withdrawal.status === "requires_review" ? (
+                                        {isSuperAdmin &&
+                                        ["pending", "requires_review"].includes(withdrawal.status) ? (
                                             <button
                                                 type="button"
                                                 onClick={() => handleReconcile(withdrawal)}
@@ -522,9 +523,9 @@ export function AdminWithdrawalsPage() {
                                             </button>
                                         ) : (
                                             <span className="text-xs text-muted">
-            {withdrawal.status === "requires_review"
-                ? "Super admin only"
-                : "—"}
+       {["pending", "requires_review"].includes(withdrawal.status)
+           ? "Super admin only"
+           : "—"}
         </span>
                                         )}
                                     </td>
