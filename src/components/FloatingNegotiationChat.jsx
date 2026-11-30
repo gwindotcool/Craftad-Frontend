@@ -69,6 +69,7 @@ export function FloatingNegotiationChat({
     const [loading, setLoading] = useState(false);
     const [sending, setSending] = useState(false);
     const [accepting, setAccepting] = useState(false);
+    const [travelConfirmed, setTravelConfirmed] = useState(false);
     const [error, setError] = useState("");
 
     const messagesEndRef = useRef(null);
@@ -150,6 +151,21 @@ export function FloatingNegotiationChat({
         latestOffer?.status === "pending" &&
         latestOfferMaker !== currentUserId &&
         latestOfferMaker === expectedOfferMaker;
+
+    const requiresTravelConfirmation =
+        isArtisan && latestOfferMaker === customerId;
+
+    const jobLocation =
+        job?.location || conversation?.job?.location || "";
+
+    const canSubmitAcceptance =
+        canAccept &&
+        (!requiresTravelConfirmation ||
+            (travelConfirmed && Boolean(jobLocation)));
+
+    useEffect(() => {
+        setTravelConfirmed(false);
+    }, [applicationId, latestOffer?._id]);
 
     const offerById = useMemo(() => {
         const map = new Map();
@@ -556,7 +572,21 @@ export function FloatingNegotiationChat({
     }
 
     async function handleAcceptOffer() {
-        if (!canAccept || accepting) return;
+        if (!canSubmitAcceptance || accepting) return;
+
+        if (requiresTravelConfirmation && !jobLocation) {
+            setError(
+                "The job location is unavailable. Please refresh the conversation before accepting."
+            );
+            return;
+        }
+
+        if (requiresTravelConfirmation && !travelConfirmed) {
+            setError(
+                "Please confirm that you can travel to the customer's job location."
+            );
+            return;
+        }
 
         const offerMaker = isCustomer ? "artisan" : "customer";
 
@@ -572,7 +602,14 @@ export function FloatingNegotiationChat({
         setError("");
 
         try {
-            await craftad.acceptApplication(token, applicationId);
+            await craftad.acceptApplication(
+                token,
+                applicationId,
+                requiresTravelConfirmation
+                    ? { confirmTravel: true }
+                    : {}
+            );
+
             await refresh(conversation?._id);
 
             if (onAccepted) {
@@ -931,21 +968,55 @@ export function FloatingNegotiationChat({
                                 </p>
 
                                 {canAccept && (
-                                    <button
-                                        type="button"
-                                        onClick={handleAcceptOffer}
-                                        disabled={accepting}
-                                        className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-pine px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-pine/90 disabled:cursor-not-allowed disabled:opacity-60"
-                                    >
-                                        {accepting ? (
-                                            <LoaderCircle size={16} className="animate-spin" />
-                                        ) : (
-                                            <CheckCircle2 size={16} />
-                                        )}
-                                        <span>Accept offer and fund escrow</span>
-                                    </button>
-                                )}
+                                    <>
+                                        {requiresTravelConfirmation && (
+                                            <div className="mt-4 rounded-xl border border-copper/30 bg-white/70 p-4">
+                                                <p className="text-sm font-semibold text-ink">
+                                                    Confirm job location
+                                                </p>
 
+                                                <p className="mt-1 text-sm text-muted">
+                                                    Customer's job location:{" "}
+                                                    <span className="font-semibold text-ink">
+                        {jobLocation || "Location unavailable"}
+                    </span>
+                                                </p>
+
+                                                {jobLocation && (
+                                                    <label className="mt-3 flex cursor-pointer items-start gap-3 text-sm text-ink">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={travelConfirmed}
+                                                            onChange={(event) =>
+                                                                setTravelConfirmed(event.target.checked)
+                                                            }
+                                                            className="mt-1 h-4 w-4 shrink-0 accent-[#285447]"
+                                                        />
+
+                                                        <span>
+                            I confirm that I can travel to this job location
+                            and carry out the work there.
+                        </span>
+                                                    </label>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        <button
+                                            type="button"
+                                            onClick={handleAcceptOffer}
+                                            disabled={accepting || !canSubmitAcceptance}
+                                            className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-pine px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-pine/90 disabled:cursor-not-allowed disabled:opacity-60"
+                                        >
+                                            {accepting ? (
+                                                <LoaderCircle size={16} className="animate-spin" />
+                                            ) : (
+                                                <CheckCircle2 size={16} />
+                                            )}
+                                            <span>Accept offer and fund escrow</span>
+                                        </button>
+                                    </>
+                                )}
                                 {!isMyTurn && (
                                     <p className="mt-2 text-xs text-muted">
                                         Waiting for the other participant to respond to this offer.

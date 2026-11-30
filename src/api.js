@@ -77,7 +77,7 @@ export const craftad = {
     apply: (token, id, body) => request(`/api/applications/apply/${id}`, { method: "POST", body: JSON.stringify(body) }, token),
     applications: (token, id) => request(`/api/applications/job/${id}`, {}, token),
     myJobApplication: (token, jobId) => request(`/api/applications/my/${jobId}`, {}, token),
-    acceptApplication: (token, id) => request(`/api/applications/accept/${id}`, { method: "PATCH" }, token),
+    acceptApplication: (token, id, body = {}) => request(`/api/applications/accept/${id}`, {method: "PATCH", body: JSON.stringify(body)}, token),
     rejectApplication: (token, id) => request(`/api/applications/${id}/reject`, { method: "PATCH" }, token),
     // Application-specific negotiation conversations
     conversations: (token) => request("/api/chat/conversations", {}, token),
@@ -115,6 +115,8 @@ export const craftad = {
     artisanPortfolio: (token) => request("/api/artisans/me/portfolio", {}, token),
     uploadArtisanPortfolio: (token, formData) => request("/api/artisans/me/portfolio", { method: "POST", body: formData }, token),
     deleteArtisanPortfolio: (token, mediaId) => request(`/api/artisans/me/portfolio/${encodeURIComponent(mediaId)}`, { method: "DELETE" }, token),
+    uploadArtisanProfilePhoto: (token, formData) => request("/api/artisans/me/profile-photo", {method: "POST", body: formData}, token),
+    deleteArtisanProfilePhoto: (token) => request("/api/artisans/me/profile-photo", {method: "DELETE"}, token),
     releaseEscrow: (token, id) => request(`/api/escrow/${id}/release`, { method: "PATCH" }, token),
     disputeEscrow: (token, id, reason) => request(`/api/escrow/${id}/dispute`, { method: "PATCH", body: JSON.stringify({ reason }) }, token),
     resolveEscrow: (token, id, body) => request(`/api/escrow/${id}/resolve`, { method: "PATCH", body: JSON.stringify(body) }, token),

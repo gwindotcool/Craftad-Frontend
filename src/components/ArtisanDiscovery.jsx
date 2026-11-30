@@ -12,6 +12,27 @@ function initials(name = "Craftad artisan") {
         .map((part) => part[0]?.toUpperCase())
         .join("");
 }
+
+function ArtisanAvatar({ name, photoUrl }) {
+    const [failed, setFailed] = useState(false);
+
+    return (
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-copper/20 bg-subtle text-lg font-semibold text-copper">
+            {photoUrl && !failed ? (
+                <img
+                    src={photoUrl}
+                    alt={`${name}'s profile`}
+                    loading="lazy"
+                    onError={() => setFailed(true)}
+                    className="h-full w-full object-cover"
+                />
+            ) : (
+                initials(name)
+            )}
+        </div>
+    );
+}
+
 function getTierLabel(tier) {
     const tierLabels = {
         starter: "Rising Artisan",
@@ -73,15 +94,26 @@ function ArtisanCard({ artisan }) {
                 {artisan.portfolio?.length === 2 && <div className="aspect-[4/3] rounded-lg bg-paper" />}
             </div>
 
-            <div className="flex flex-1 flex-col p-5">
-                <h3 className="truncate text-base font-semibold text-ink">
-                    {artisan.displayName}
-                </h3>
 
-                <p className="mt-1 text-xs text-muted">
-                    {artisan.yearsOfExperience}{" "}
-                    {artisan.yearsOfExperience === 1 ? "year" : "years"} experience
-                </p>
+            <div className="flex flex-1 flex-col p-5">
+                <div className="flex items-center gap-3">
+                    <ArtisanAvatar
+                        name={artisan.displayName}
+                        photoUrl={artisan.profilePhoto?.url}
+                    />
+
+                    <div className="min-w-0">
+                        <h3 className="truncate text-base font-semibold text-ink">
+                            {artisan.displayName}
+                        </h3>
+
+                        <p className="mt-1 text-xs text-muted">
+                            {artisan.yearsOfExperience}{" "}
+                            {artisan.yearsOfExperience === 1 ? "year" : "years"} experience
+                        </p>
+                    </div>
+                </div>
+
 
                 <div className="mt-2 flex flex-wrap gap-1.5">
         <span

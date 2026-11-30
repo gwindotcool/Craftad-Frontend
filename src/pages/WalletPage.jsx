@@ -16,6 +16,20 @@ import {
 import { craftad, listOf } from "../api";
 import { useSession } from "../session";
 
+const CREDIT_TRANSACTION_TYPES = new Set([
+    "wallet_fund",
+    "withdrawal_refund",
+    "escrow_refund",
+    "job_payment_release"
+]);
+
+const DEBIT_TRANSACTION_TYPES = new Set([
+    "withdrawal",
+    "job_payment_escrow",
+    "escrow_funded",
+    "platform_fee"
+]);
+
 const QUICK_AMOUNTS = [5000, 10000, 25000, 50000];
 
 const NIGERIAN_BANKS = [
@@ -213,9 +227,20 @@ export function WalletPage() {
 
     const filteredTxs = useMemo(() => {
         if (txFilter === "all") return txs;
-        return txs.filter(
-            (tx) => String(tx.type || "").toLowerCase() === txFilter
-        );
+
+        return txs.filter((tx) => {
+            const type = String(tx.type || "").toLowerCase();
+
+            if (txFilter === "credit") {
+                return CREDIT_TRANSACTION_TYPES.has(type);
+            }
+
+            if (txFilter === "debit") {
+                return DEBIT_TRANSACTION_TYPES.has(type);
+            }
+
+            return false;
+        });
     }, [txs, txFilter]);
 
     async function act(kind) {
@@ -664,8 +689,10 @@ export function WalletPage() {
                     ) : (
                         <ul className="divide-y divide-line">
                             {filteredTxs.map((tx, index) => {
-                                const isCredit =
-                                    String(tx.type || "").toLowerCase() === "credit";
+                                const transactionType = String(tx.type || "").toLowerCase();
+
+                                const isCredit = CREDIT_TRANSACTION_TYPES.has(transactionType);
+                                const isDebit = DEBIT_TRANSACTION_TYPES.has(transactionType);
                                 const title =
                                     tx.description ||
                                     tx.narration ||
@@ -722,8 +749,8 @@ export function WalletPage() {
                               isCredit ? "text-success" : "text-ink"
                           }`}
                       >
-                        {isCredit ? "+" : "−"}
-                          {formatNaira(tx.amount ?? 0)}
+                       {isCredit ? "+" : isDebit ? "−" : ""}
+                          {formatNaira(Math.abs(Number(tx.amount) || 0))}
                       </span>
                                         </div>
                                     </li>

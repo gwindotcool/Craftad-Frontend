@@ -10,6 +10,35 @@ function formatDate(value) {
     return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" });
 }
 
+
+function initials(name = "Craftad artisan") {
+    return name
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase())
+        .join("");
+}
+
+function ArtisanAvatar({ name, photoUrl }) {
+    const [failed, setFailed] = useState(false);
+
+    return (
+        <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white/30 bg-white/10 text-2xl font-semibold text-white shadow-lg sm:h-28 sm:w-28">
+            {photoUrl && !failed ? (
+                <img
+                    src={photoUrl}
+                    alt={`${name}'s profile`}
+                    onError={() => setFailed(true)}
+                    className="h-full w-full object-cover"
+                />
+            ) : (
+                initials(name)
+            )}
+        </div>
+    );
+}
+
 function getTierLabel(tier) {
     const tierLabels = {
         starter: "Rising Artisan",
@@ -153,8 +182,25 @@ export function ArtisanProfilePage() {
         </span>
                                     )}
                                 </div>
-                                <h1 className="mt-4 font-display text-3xl font-semibold sm:text-4xl">{artisan.displayName}</h1>
-                                <p className="mt-2 text-sm text-white/75">{artisan.yearsOfExperience} {artisan.yearsOfExperience === 1 ? "year" : "years"} of professional experience</p>
+
+                                <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center">
+                                    <ArtisanAvatar
+                                        name={artisan.displayName}
+                                        photoUrl={artisan.profilePhoto?.url}
+                                    />
+
+                                    <div className="min-w-0">
+                                        <h1 className="font-display text-3xl font-semibold sm:text-4xl">
+                                            {artisan.displayName}
+                                        </h1>
+
+                                        <p className="mt-2 text-sm text-white/75">
+                                            {artisan.yearsOfExperience}{" "}
+                                            {artisan.yearsOfExperience === 1 ? "year" : "years"} of professional experience
+                                        </p>
+                                    </div>
+                                </div>
+
                             </div>
                             <div className="grid grid-cols-2 gap-3 sm:min-w-64">
                                 <div className="rounded-2xl border border-white/15 bg-white/10 p-4"><p className="flex items-center gap-1.5 text-xs text-white/75"><Star size={13} className="fill-current" /> Rating</p><p className="mt-1 text-2xl font-semibold">{Number(artisan.ratingAverage || 0).toFixed(1)}<span className="ml-1 text-xs font-normal text-white/70">/ 5</span></p><p className="mt-1 text-[11px] text-white/65">{artisan.totalReviews || 0} reviews</p></div>
@@ -190,10 +236,49 @@ export function ArtisanProfilePage() {
                         <aside className="space-y-4">
                             <div className="rounded-2xl border border-line bg-paper p-5">
                                 <h2 className="text-sm font-semibold">Service coverage</h2>
-                                <p className="mt-3 flex items-start gap-2 text-sm text-muted"><MapPin size={15} className="mt-0.5 shrink-0" />{artisan.serviceAreas?.length ? artisan.serviceAreas.join(", ") : "Service area not specified"}</p>
-                                {artisan.serviceRadiusKm && <p className="mt-2 text-xs text-muted">Typical service radius: {artisan.serviceRadiusKm} km</p>}
+
+                            <div className="mt-3 space-y-3">
+                                {(
+                                    Array.isArray(artisan.serviceLocations) &&
+                                    artisan.serviceLocations.length > 0
+                                        ? artisan.serviceLocations
+                                        : (artisan.serviceAreas || []).map((area) => ({
+                                            area,
+                                            radiusKm: artisan.serviceRadiusKm || 10,
+                                        }))
+                                ).length > 0 ? (
+                                    (
+                                        Array.isArray(artisan.serviceLocations) &&
+                                        artisan.serviceLocations.length > 0
+                                            ? artisan.serviceLocations
+                                            : (artisan.serviceAreas || []).map((area) => ({
+                                                area,
+                                                radiusKm: artisan.serviceRadiusKm || 10,
+                                            }))
+                                    ).map((location, index) => (
+                                        <div
+                                            key={`${location.area}-${index}`}
+                                            className="flex items-start justify-between gap-3"
+                                        >
+                    <span className="flex min-w-0 items-start gap-2 text-sm text-muted">
+                        <MapPin size={15} className="mt-0.5 shrink-0" />
+                        <span>{location.area}</span>
+                    </span>
+
+                                            <span className="shrink-0 rounded-full bg-subtle px-2.5 py-1 text-[11px] font-medium text-ink">
+                        {location.radiusKm} km radius
+                    </span>
+                                        </div>
+                                    ))
+                                ) : (
+                                    <p className="text-sm text-muted">
+                                        Service area not specified.
+                                    </p>
+                                )}
                             </div>
-                            <div className="rounded-2xl border border-line bg-paper p-5">
+                        </div>
+
+                        <div className="rounded-2xl border border-line bg-paper p-5">
                                 <h2 className="text-sm font-semibold">Ready to discuss a job?</h2>
                                 <p className="mt-2 text-xs leading-relaxed text-muted">{user?.role === "customer" ? "Ready to hire? Post your job and invite artisans to discuss the work." : token ? "You can return to your workspace to manage your Craftad activity." : "Create a customer account to post your job and start a conversation with artisans."}</p>
                                 {user?.role === "customer" ? (

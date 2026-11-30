@@ -13,6 +13,9 @@ import {
     UserCheck,
     Wallet,
     BadgeCheck,
+    Camera,
+    Pencil,
+    X,
 } from "lucide-react";
 
 import { craftad, listOf } from "../api";
@@ -180,6 +183,27 @@ function getCurrentCoordinates() {
         );
     });
 }
+function getProfileServiceLocations(profile) {
+    if (
+        Array.isArray(profile?.serviceLocations) &&
+        profile.serviceLocations.length > 0
+    ) {
+        return profile.serviceLocations.map((item) => ({
+            area: item.area || "",
+            radiusKm: String(item.radiusKm ?? 10),
+        }));
+    }
+
+    if (Array.isArray(profile?.serviceAreas) && profile.serviceAreas.length > 0) {
+        return profile.serviceAreas.map((area) => ({
+            area,
+            radiusKm: String(profile.serviceRadiusKm ?? 10),
+        }));
+    }
+
+    return [{ area: "", radiusKm: "10" }];
+}
+
 export function Dashboard() {
     const { token, user } = useSession();
 
@@ -192,8 +216,9 @@ export function Dashboard() {
     const [skills, setSkills] = useState("");
     const [years, setYears] = useState("1");
     const [bio, setBio] = useState("");
-    const [serviceAreas, setServiceAreas] = useState("");
-    const [serviceRadiusKm, setServiceRadiusKm] = useState("10");
+    const [serviceLocations, setServiceLocations] = useState([
+        { area: "", radiusKm: "10" },
+    ]);
     const [isPublic, setIsPublic] = useState(false);
     const [verification, setVerification] = useState({ status: "not_submitted", rejectionReason: null });
     const [verificationDocumentType, setVerificationDocumentType] =
@@ -211,7 +236,52 @@ export function Dashboard() {
     const [profileLoading, setProfileLoading] = useState(true);
     const [artisanProfile, setArtisanProfile] = useState(null);
     const [profileLoadFailed, setProfileLoadFailed] = useState(false);
+    const [isProfileEditing, setIsProfileEditing] = useState(true);
+
+    const [profilePhotoFile, setProfilePhotoFile] = useState(null);
+    const [profilePhotoBusy, setProfilePhotoBusy] = useState(false);
+    const [profilePhotoNote, setProfilePhotoNote] = useState({type: "", text: "",});
+    const [profilePhotoPreview, setProfilePhotoPreview] = useState("");
+    useEffect(() => {
+        if (!profilePhotoFile) {
+            setProfilePhotoPreview("");
+            return;
+        }
+
+        const previewUrl = URL.createObjectURL(profilePhotoFile);
+        setProfilePhotoPreview(previewUrl);
+
+        return () => URL.revokeObjectURL(previewUrl);
+    }, [profilePhotoFile]);
     const [balanceVisible, setBalanceVisible] = useState(true);
+
+    function updateServiceLocation(index, field, value) {
+        setServiceLocations((current) =>
+            current.map((location, locationIndex) =>
+                locationIndex === index
+                    ? { ...location, [field]: value }
+                    : location
+            )
+        );
+    }
+
+    function addServiceLocation() {
+        setServiceLocations((current) => {
+            if (current.length >= 20) return current;
+
+            return [...current, { area: "", radiusKm: "10" }];
+        });
+    }
+
+    function removeServiceLocation(index) {
+        setServiceLocations((current) => {
+            if (current.length <= 1) {
+                return [{ area: "", radiusKm: "10" }];
+            }
+
+            return current.filter((_, locationIndex) => locationIndex !== index);
+        });
+    }
 
     const isArtisan = user?.role === "artisan";
 
@@ -262,6 +332,7 @@ export function Dashboard() {
                     if (artisanData) {
                         setArtisanProfile(artisanData);
                         setProfileExists(true);
+                        setIsProfileEditing(false);
                         setProfileLoadFailed(false);
 
                         setSkills(
@@ -277,8 +348,7 @@ export function Dashboard() {
                         );
 
                         setBio(artisanData.bio || "");
-                        setServiceAreas(Array.isArray(artisanData.serviceAreas) ? artisanData.serviceAreas.join(", ") : "");
-                        setServiceRadiusKm(artisanData.serviceRadiusKm != null ? String(artisanData.serviceRadiusKm) : "10");
+                        setServiceLocations(getProfileServiceLocations(artisanData));
                         setIsPublic(Boolean(artisanData.isPublic));
                     } else {
                         setArtisanProfile(null);
@@ -288,12 +358,12 @@ export function Dashboard() {
                 } else if (profileResult?.reason?.status === 404) {
                     setArtisanProfile(null);
                     setProfileExists(false);
+                    setIsProfileEditing(true);
                     setProfileLoadFailed(false);
                     setSkills("");
                     setYears("1");
                     setBio("");
-                    setServiceAreas("");
-                    setServiceRadiusKm("10");
+                    setServiceLocations([{ area: "", radiusKm: "10" }]);
                     setIsPublic(false);
                 } else {
                     setArtisanProfile(null);
@@ -333,7 +403,6 @@ export function Dashboard() {
     const completedJobsCount = jobs.filter((job) =>
         COMPLETED_JOB_STATUSES.includes(job.status)
     ).length;
-
     async function handleProfileSubmit(event) {
         event.preventDefault();
 
@@ -376,22 +445,50 @@ export function Dashboard() {
                 throw new Error("Enter a valid experience between 0 and 60 years.");
             }
 
-            const radius = Number(serviceRadiusKm);
-            if (!Number.isFinite(radius) || radius < 1 || radius > 200) {
-                throw new Error("Service radius must be between 1 and 200 kilometres.");
+            const parsedLocations = serviceLocations
+                .map((location) => ({
+                    area: location.area.trim(),
+                    radiusKm: Number(location.radiusKm),
+                }))
+                .filter((location) => location.area);
+
+            if (parsedLocations.length > 20) {
+                throw new Error("You can add a maximum of 20 service locations.");
             }
 
-            const parsedAreas = serviceAreas.split(",").map((item) => item.trim()).filter(Boolean);
-            if (parsedAreas.length > 20 || parsedAreas.some((item) => item.length > 100)) {
-                throw new Error("Enter up to 20 service areas, each no longer than 100 characters.");
+            if (
+                serviceLocations.some(
+                    (location) =>
+                        location.area.trim() &&
+                        (
+                            !Number.isFinite(Number(location.radiusKm)) ||
+                            Number(location.radiusKm) < 1 ||
+                            Number(location.radiusKm) > 200
+                        )
+                )
+            ) {
+                throw new Error(
+                    "Each service location must have a radius between 1 and 200 kilometres."
+                );
+            }
+
+            if (parsedLocations.some((location) => location.area.length > 100)) {
+                throw new Error("Each service area must be no longer than 100 characters.");
+            }
+
+            const uniqueAreas = new Set(
+                parsedLocations.map((location) => location.area.toLowerCase())
+            );
+
+            if (uniqueAreas.size !== parsedLocations.length) {
+                throw new Error("You cannot add the same service area more than once.");
             }
 
             const body = {
                 skills: parsedSkills,
                 yearsOfExperience: experience,
                 bio: bio.trim(),
-                serviceAreas: parsedAreas,
-                serviceRadiusKm: radius,
+                serviceLocations: parsedLocations,
             };
 
             if (profileExists) {
@@ -424,6 +521,7 @@ export function Dashboard() {
 
             setProfileExists(true);
             setProfileLoadFailed(false);
+            setIsProfileEditing(false);
 
             setSkills(
                 Array.isArray(savedProfile.skills)
@@ -437,8 +535,7 @@ export function Dashboard() {
                     : "0"
             );
             setBio(savedProfile.bio || "");
-            setServiceAreas(Array.isArray(savedProfile.serviceAreas) ? savedProfile.serviceAreas.join(", ") : "");
-            setServiceRadiusKm(savedProfile.serviceRadiusKm != null ? String(savedProfile.serviceRadiusKm) : "10");
+            setServiceLocations(getProfileServiceLocations(savedProfile));
             setIsPublic(Boolean(savedProfile.isPublic));
 
             setProfileNote({
@@ -457,6 +554,123 @@ export function Dashboard() {
             setProfileSaving(false);
         }
     }
+
+    function handleCancelProfileEdit() {
+        if (artisanProfile) {
+            setSkills(
+                Array.isArray(artisanProfile.skills)
+                    ? artisanProfile.skills.join(", ")
+                    : ""
+            );
+
+            setYears(
+                artisanProfile.yearsOfExperience != null
+                    ? String(artisanProfile.yearsOfExperience)
+                    : "0"
+            );
+
+            setBio(artisanProfile.bio || "");
+
+            setServiceLocations(getProfileServiceLocations(artisanProfile));
+
+            setIsPublic(Boolean(artisanProfile.isPublic));
+        }
+
+        setProfileNote({ type: "", text: "" });
+        setIsProfileEditing(false);
+    }
+
+    async function handleProfilePhotoUpload() {
+        if (!profilePhotoFile || profilePhotoBusy) return;
+
+        const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+        if (!allowedTypes.includes(profilePhotoFile.type)) {
+            setProfilePhotoNote({
+                type: "error",
+                text: "Choose a JPEG, PNG, or WebP image.",
+            });
+            return;
+        }
+
+        if (profilePhotoFile.size > 5 * 1024 * 1024) {
+            setProfilePhotoNote({
+                type: "error",
+                text: "Your profile photo must not exceed 5 MB.",
+            });
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("image", profilePhotoFile);
+
+        setProfilePhotoBusy(true);
+        setProfilePhotoNote({ type: "", text: "" });
+
+        try {
+            await craftad.uploadArtisanProfilePhoto(token, formData);
+
+            const refreshed = await craftad.artisanMe(token);
+            const savedProfile = refreshed?.artisan;
+
+            if (!savedProfile) {
+                throw new Error(
+                    "Photo uploaded, but the profile could not be refreshed. Please refresh your dashboard."
+                );
+            }
+
+            setArtisanProfile(savedProfile);
+            setProfilePhotoFile(null);
+
+            setProfilePhotoNote({
+                type: "success",
+                text: "Profile photo updated successfully.",
+            });
+        } catch (error) {
+            setProfilePhotoNote({
+                type: "error",
+                text: error?.message || "Could not upload your profile photo.",
+            });
+        } finally {
+            setProfilePhotoBusy(false);
+        }
+    }
+
+    async function handleProfilePhotoDelete() {
+        if (profilePhotoBusy || !artisanProfile?.profilePhoto?.url) return;
+
+        setProfilePhotoBusy(true);
+        setProfilePhotoNote({ type: "", text: "" });
+
+        try {
+            await craftad.deleteArtisanProfilePhoto(token);
+
+            const refreshed = await craftad.artisanMe(token);
+            const savedProfile = refreshed?.artisan;
+
+            if (!savedProfile) {
+                throw new Error(
+                    "Photo removed, but the profile could not be refreshed. Please refresh your dashboard."
+                );
+            }
+
+            setArtisanProfile(savedProfile);
+            setProfilePhotoFile(null);
+
+            setProfilePhotoNote({
+                type: "success",
+                text: "Profile photo removed.",
+            });
+        } catch (error) {
+            setProfilePhotoNote({
+                type: "error",
+                text: error?.message || "Could not remove your profile photo.",
+            });
+        } finally {
+            setProfilePhotoBusy(false);
+        }
+    }
+
     async function handleVerificationSubmit() {
         if (verificationBusy) return;
 
@@ -541,8 +755,6 @@ export function Dashboard() {
             } catch {
                 // Keep the successful submission response.
             }
-
-            setVerificationFile(null);
 
             setVerificationNote({
                 type: "success",
@@ -740,7 +952,7 @@ export function Dashboard() {
                                 ? "Loading..."
                                 : profileLoadFailed
                                     ? "Unavailable"
-                                    : profileExists && skills.trim() && years !== "" && bio.trim() && serviceAreas.trim()
+                                    : profileExists && skills.trim() && years !== "" && bio.trim() && serviceLocations.some((location) => location.area.trim())
                                         ? "Ready"
                                         : "Incomplete"
                             : jobsLoading
@@ -766,10 +978,10 @@ export function Dashboard() {
                                         tone: "warning",
                                     }
                                     : {
-                                        text: profileExists && skills.trim() && years !== "" && bio.trim() && serviceAreas.trim()
+                                        text: profileExists && skills.trim() && years !== "" && bio.trim() && serviceLocations.some((location) => location.area.trim())
                                             ? "Profile complete"
                                             : "Action needed",
-                                        tone: profileExists && skills.trim() && years !== "" && bio.trim() && serviceAreas.trim()
+                                        tone: profileExists && skills.trim() && years !== "" && bio.trim() && serviceLocations.some((location) => location.area.trim())
                                             ? "success"
                                             : "warning",
                                     }
@@ -927,52 +1139,414 @@ export function Dashboard() {
                 </div>
             </section>
 
+
             {isArtisan && (
                 <div className="space-y-6">
                     <section className="rounded-3xl border border-line bg-cream p-6 shadow-card sm:p-8">
+                        {/* Profile heading */}
                         <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                             <div>
-                                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-copper">Professional profile</p>
-                                <h2 className="mt-1.5 font-display text-2xl font-semibold text-ink">Your artisan profile</h2>
-                                <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">Tell customers what you do, where you work, and what makes your service reliable. Your public profile is only visible when you choose to publish it.</p>
+                                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-copper">
+                                    Professional profile
+                                </p>
+                                <h2 className="mt-1.5 font-display text-2xl font-semibold text-ink">
+                                    Your artisan profile
+                                </h2>
+                                <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">
+                                    Tell customers what you do, where you work, and what makes your service reliable.
+                                    Your public profile is only visible when you choose to publish it.
+                                </p>
                             </div>
-                            <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${isPublic ? "bg-success-soft text-success" : "bg-subtle text-muted"}`}>
-                                <span className={`h-1.5 w-1.5 rounded-full ${isPublic ? "bg-success" : "bg-muted"}`} />
+
+                            <span
+                                className={`inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
+                                    isPublic ? "bg-success-soft text-success" : "bg-subtle text-muted"
+                                }`}
+                            >
+                    <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                            isPublic ? "bg-success" : "bg-muted"
+                        }`}
+                    />
                                 {isPublic ? "Public profile" : "Private profile"}
-                            </span>
+                </span>
                         </div>
 
-                        <form className="grid gap-5" onSubmit={handleProfileSubmit}>
-                            <div className="grid gap-4 md:grid-cols-2">
-                                <div className="space-y-1.5">
-                                    <label htmlFor="artisan-skills" className="text-xs font-semibold text-ink">Trade skills</label>
-                                    <input id="artisan-skills" value={skills} onChange={(event) => setSkills(event.target.value)} placeholder="e.g. Carpentry, Plumbing, Tiling" className="min-h-11 w-full rounded-xl border border-line bg-paper px-3.5 text-sm text-ink outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/15" required />
-                                    <p className="text-[11px] text-muted">Separate skills with commas. Maximum 20.</p>
-                                </div>
-                                <div className="space-y-1.5">
-                                    <label htmlFor="artisan-years" className="text-xs font-semibold text-ink">Years of experience</label>
-                                    <input id="artisan-years" type="number" min="0" max="60" value={years} onChange={(event) => setYears(event.target.value)} className="min-h-11 w-full rounded-xl border border-line bg-paper px-3.5 text-sm text-ink outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/15" required />
-                                </div>
-                            </div>
+                        {/* Create or edit profile */}
+                        {(!profileExists || isProfileEditing) && (
+                            <form className="grid gap-5" onSubmit={handleProfileSubmit}>
+                                <div className="grid gap-4 md:grid-cols-2">
+                                    <div className="space-y-1.5">
+                                        <label htmlFor="artisan-skills" className="text-xs font-semibold text-ink">
+                                            Trade skills
+                                        </label>
+                                        <input
+                                            id="artisan-skills"
+                                            value={skills}
+                                            onChange={(event) => setSkills(event.target.value)}
+                                            placeholder="e.g. Carpentry, Plumbing, Tiling"
+                                            className="min-h-11 w-full rounded-xl border border-line bg-paper px-3.5 text-sm text-ink outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/15"
+                                            required
+                                        />
+                                        <p className="text-[11px] text-muted">
+                                            Separate skills with commas. Maximum 20.
+                                        </p>
+                                    </div>
 
-                            <div className="space-y-1.5">
-                                <label htmlFor="artisan-bio" className="text-xs font-semibold text-ink">Professional bio</label>
-                                <textarea id="artisan-bio" value={bio} onChange={(event) => setBio(event.target.value)} rows={4} maxLength={1000} placeholder="Describe your experience, specialties, the type of projects you handle, and how you approach your work…" className="w-full resize-y rounded-xl border border-line bg-paper p-3.5 text-sm text-ink outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/15" />
-                                <p className="text-right text-[11px] text-muted">{bio.length}/1000</p>
-                            </div>
+                                    <div className="space-y-1.5">
+                                        <label htmlFor="artisan-years" className="text-xs font-semibold text-ink">
+                                            Years of experience
+                                        </label>
+                                        <input
+                                            id="artisan-years"
+                                            type="number"
+                                            min="0"
+                                            max="60"
+                                            value={years}
+                                            onChange={(event) => setYears(event.target.value)}
+                                            className="min-h-11 w-full rounded-xl border border-line bg-paper px-3.5 text-sm text-ink outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/15"
+                                            required
+                                        />
+                                    </div>
+                                </div>
 
-                            <div className="grid gap-4 md:grid-cols-[1fr_220px]">
                                 <div className="space-y-1.5">
-                                    <label htmlFor="artisan-service-areas" className="text-xs font-semibold text-ink">Service areas</label>
-                                    <input id="artisan-service-areas" value={serviceAreas} onChange={(event) => setServiceAreas(event.target.value)} placeholder="e.g. Ibadan North, Bodija, Akobo" className="min-h-11 w-full rounded-xl border border-line bg-paper px-3.5 text-sm text-ink outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/15" />
-                                    <p className="text-[11px] text-muted">Separate towns or neighbourhoods with commas. Maximum 20.</p>
+                                    <label htmlFor="artisan-bio" className="text-xs font-semibold text-ink">
+                                        Professional bio
+                                    </label>
+                                    <textarea
+                                        id="artisan-bio"
+                                        value={bio}
+                                        onChange={(event) => setBio(event.target.value)}
+                                        rows={4}
+                                        maxLength={1000}
+                                        placeholder="Describe your experience, specialties, the type of projects you handle, and how you approach your work…"
+                                        className="w-full resize-y rounded-xl border border-line bg-paper p-3.5 text-sm text-ink outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/15"
+                                    />
+                                    <p className="text-right text-[11px] text-muted">
+                                        {bio.length}/1000
+                                    </p>
                                 </div>
-                                <div className="space-y-1.5">
-                                    <label htmlFor="artisan-radius" className="text-xs font-semibold text-ink">Service radius (km)</label>
-                                    <input id="artisan-radius" type="number" min="1" max="200" value={serviceRadiusKm} onChange={(event) => setServiceRadiusKm(event.target.value)} className="min-h-11 w-full rounded-xl border border-line bg-paper px-3.5 text-sm text-ink outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/15" />
-                                    <p className="text-[11px] text-muted">1–200 kilometres</p>
+
+                                <div className="space-y-3">
+                                    <div>
+                                        <h3 className="text-sm font-semibold text-ink">
+                                            Service coverage
+                                        </h3>
+                                        <p className="mt-1 text-xs text-muted">
+                                            Add the towns or neighbourhoods where you accept jobs.
+                                            Set a separate travel radius for each location.
+                                        </p>
+                                    </div>
+
+                                    <div className="space-y-3">
+                                        {serviceLocations.map((location, index) => (
+                                            <div
+                                                key={index}
+                                                className="rounded-2xl border border-line bg-paper p-4"
+                                            >
+                                                <div className="mb-3 flex items-center justify-between gap-3">
+                                                    <p className="text-xs font-semibold text-ink">
+                                                        Service location {index + 1}
+                                                    </p>
+
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => removeServiceLocation(index)}
+                                                        className="text-xs font-semibold text-danger transition hover:underline"
+                                                        aria-label={`Remove service location ${index + 1}`}
+                                                    >
+                                                        Remove
+                                                    </button>
+                                                </div>
+
+                                                <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
+                                                    <div className="space-y-1.5">
+                                                        <label
+                                                            htmlFor={`artisan-service-area-${index}`}
+                                                            className="text-xs font-medium text-muted"
+                                                        >
+                                                            Town or neighbourhood
+                                                        </label>
+                                                        <input
+                                                            id={`artisan-service-area-${index}`}
+                                                            type="text"
+                                                            maxLength={100}
+                                                            value={location.area}
+                                                            onChange={(event) =>
+                                                                updateServiceLocation(
+                                                                    index,
+                                                                    "area",
+                                                                    event.target.value
+                                                                )
+                                                            }
+                                                            placeholder="e.g. Ibadan, Bodija, Lagos"
+                                                            className="min-h-11 w-full rounded-xl border border-line bg-paper px-3.5 text-sm text-ink outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/15"
+                                                        />
+                                                    </div>
+
+                                                    <div className="space-y-1.5">
+                                                        <label
+                                                            htmlFor={`artisan-service-radius-${index}`}
+                                                            className="text-xs font-medium text-muted"
+                                                        >
+                                                            Travel radius
+                                                        </label>
+                                                        <div className="relative">
+                                                            <input
+                                                                id={`artisan-service-radius-${index}`}
+                                                                type="number"
+                                                                min="1"
+                                                                max="200"
+                                                                value={location.radiusKm}
+                                                                onChange={(event) =>
+                                                                    updateServiceLocation(
+                                                                        index,
+                                                                        "radiusKm",
+                                                                        event.target.value
+                                                                    )
+                                                                }
+                                                                className="min-h-11 w-full rounded-xl border border-line bg-paper px-3.5 pr-12 text-sm text-ink outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/15"
+                                                            />
+                                                            <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-muted">
+                                                                km
+                                                            </span>
+                                                        </div>
+                                                        <p className="text-[11px] text-muted">
+                                                            Between 1 and 200 km
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={addServiceLocation}
+                                        disabled={serviceLocations.length >= 20}
+                                        className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-line px-4 text-xs font-semibold text-ink transition hover:border-copper hover:text-copper disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                        <span className="text-base leading-none">+</span>
+                                        Add another location
+                                    </button>
+
+                                    <p className="text-[11px] text-muted">
+                                        You can add up to 20 locations. Each location has its own travel radius.
+                                    </p>
                                 </div>
+
+                                {/* Save and cancel */}
+                                <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
+                                    <button
+                                        type="submit"
+                                        disabled={profileSaving || profileLoading || profileLoadFailed}
+                                        className="inline-flex min-h-11 items-center justify-center rounded-full bg-copper px-6 text-sm font-semibold text-white transition hover:bg-copper-deep disabled:cursor-not-allowed disabled:opacity-60"
+                                    >
+                                        {profileSaving ? "Saving profile…" : "Save profile"}
+                                    </button>
+
+                                    {profileExists && (
+                                        <button
+                                            type="button"
+                                            onClick={handleCancelProfileEdit}
+                                            disabled={profileSaving}
+                                            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-paper px-5 text-sm font-semibold text-ink transition hover:border-copper disabled:opacity-50"
+                                        >
+                                            <X size={16} />
+                                            Cancel
+                                        </button>
+                                    )}
+                                </div>
+                            </form>
+                        )}
+
+                        {/* Saved profile summary */}
+                        {profileExists && !isProfileEditing && artisanProfile && (
+                            <div className="space-y-5">
+                                <div className="flex flex-col gap-5 rounded-2xl border border-line bg-paper p-5 sm:flex-row sm:items-start sm:p-6">
+                                    <div className="flex shrink-0 flex-col items-center gap-3">
+                                        <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-2 border-copper/20 bg-subtle text-2xl font-semibold text-copper">
+                                            {artisanProfile.profilePhoto?.url ? (
+                                                <img
+                                                    src={artisanProfile.profilePhoto.url}
+                                                    alt="Your artisan profile"
+                                                    className="h-full w-full object-cover"
+                                                />
+                                            ) : (
+                                                (user?.fullName || "Artisan")
+                                                    .split(/\s+/)
+                                                    .filter(Boolean)
+                                                    .slice(0, 2)
+                                                    .map((part) => part[0]?.toUpperCase())
+                                                    .join("")
+                                            )}
+                                        </div>
+
+                                        <label
+                                            htmlFor="artisan-profile-photo"
+                                            className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border border-line px-3.5 text-xs font-semibold text-ink transition hover:border-copper hover:text-copper"
+                                        >
+                                            <Camera size={14} />
+                                            {artisanProfile.profilePhoto?.url ? "Change photo" : "Add photo"}
+                                        </label>
+
+                                        <input
+                                            id="artisan-profile-photo"
+                                            type="file"
+                                            accept="image/jpeg,image/png,image/webp"
+                                            className="hidden"
+                                            disabled={profilePhotoBusy}
+                                            onChange={(event) => {
+                                                setProfilePhotoFile(event.target.files?.[0] || null);
+                                                setProfilePhotoNote({ type: "", text: "" });
+                                            }}
+                                        />
+
+                                        {artisanProfile.profilePhoto?.url && (
+                                            <button
+                                                type="button"
+                                                onClick={handleProfilePhotoDelete}
+                                                disabled={profilePhotoBusy}
+                                                className="text-xs font-medium text-danger hover:underline disabled:opacity-50"
+                                            >
+                                                Remove photo
+                                            </button>
+                                        )}
+                                    </div>
+
+                                    <div className="min-w-0 flex-1 space-y-3">
+                                        <div className="flex flex-wrap items-start justify-between gap-3">
+                                            <div>
+                                                <h3 className="font-display text-xl font-semibold text-ink">
+                                                    {user?.fullName || "Your artisan profile"}
+                                                </h3>
+                                                <p className="mt-1 text-xs text-muted">
+                                                    {artisanProfile.yearsOfExperience} years of experience
+                                                </p>
+                                            </div>
+
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setProfileNote({ type: "", text: "" });
+                                                    setIsProfileEditing(true);
+                                                }}
+                                                className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-cream px-4 text-sm font-semibold text-ink transition hover:border-copper hover:text-copper"
+                                            >
+                                                <Pencil size={15} />
+                                                Edit profile
+                                            </button>
+                                        </div>
+
+                                        <div className="flex flex-wrap gap-2">
+                                            {(artisanProfile.skills || []).map((skill) => (
+                                                <span
+                                                    key={skill}
+                                                    className="rounded-full bg-subtle px-3 py-1 text-xs font-medium text-ink"
+                                                >
+                                        {skill}
+                                    </span>
+                                            ))}
+                                        </div>
+
+                                        {artisanProfile.bio && (
+                                            <p className="whitespace-pre-line text-sm leading-relaxed text-muted">
+                                                {artisanProfile.bio}
+                                            </p>
+                                        )}
+
+                                        <div className="space-y-2">
+                                            <p className="text-sm font-semibold text-ink">
+                                                Service coverage
+                                            </p>
+
+                                            <div className="flex flex-wrap gap-2">
+                                                {getProfileServiceLocations(artisanProfile)
+                                                    .filter((location) => location.area.trim())
+                                                    .map((location, index) => (
+                                                        <span
+                                                            key={`${location.area}-${index}`}
+                                                            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-xs text-muted"
+                                                        >
+                                                            <span className="font-semibold text-ink">
+                                                                {location.area}
+                                                            </span>
+                                                            <span>·</span>
+                                                            {location.radiusKm} km radius
+                                                        </span>
+                                                    ))}
+
+                                                {!getProfileServiceLocations(artisanProfile).some(
+                                                    (location) => location.area.trim()
+                                                ) && (
+                                                    <span className="text-sm text-muted">
+                                                        Not specified
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Selected photo preview and upload */}
+                                {profilePhotoFile && (
+                                    <div className="flex flex-col gap-4 rounded-2xl border border-line bg-paper p-4 sm:flex-row sm:items-center">
+                                        {profilePhotoPreview && (
+                                            <img
+                                                src={profilePhotoPreview}
+                                                alt="Selected profile photo preview"
+                                                className="h-16 w-16 rounded-full object-cover"
+                                            />
+                                        )}
+
+                                        <div className="min-w-0 flex-1">
+                                            <p className="text-sm font-semibold text-ink">
+                                                New profile photo selected
+                                            </p>
+                                            <p className="text-xs text-muted">
+                                                {profilePhotoFile.name} ·{" "}
+                                                {(profilePhotoFile.size / (1024 * 1024)).toFixed(2)} MB
+                                            </p>
+                                        </div>
+
+                                        <div className="flex flex-wrap gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={handleProfilePhotoUpload}
+                                                disabled={profilePhotoBusy}
+                                                className="min-h-10 rounded-full bg-copper px-4 text-xs font-semibold text-white hover:bg-copper-deep disabled:opacity-50"
+                                            >
+                                                {profilePhotoBusy ? "Uploading…" : "Upload photo"}
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={() => setProfilePhotoFile(null)}
+                                                disabled={profilePhotoBusy}
+                                                className="min-h-10 rounded-full border border-line px-4 text-xs font-semibold text-ink disabled:opacity-50"
+                                            >
+                                                Cancel
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {profilePhotoNote.text && (
+                                    <p
+                                        role="status"
+                                        className={`text-sm font-medium ${
+                                            profilePhotoNote.type === "error" ? "text-danger" : "text-success"
+                                        }`}
+                                    >
+                                        {profilePhotoNote.text}
+                                    </p>
+                                )}
                             </div>
+                        )}
+
+                        {/* Identity verification stays outside the edit form */}
+                        {profileExists && (
                             <div className="space-y-4 rounded-2xl border border-line bg-paper p-5 sm:p-6">
                                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                                     <div>
@@ -982,7 +1556,6 @@ export function Dashboard() {
                                                 Identity verification
                                             </p>
                                         </div>
-
                                         <p className="mt-1 text-xs leading-relaxed text-muted">
                                             Verify your identity to build trust with customers on Craftad.
                                             Your document is only accessible to authorised reviewers.
@@ -1000,23 +1573,17 @@ export function Dashboard() {
                                                         : "bg-subtle text-muted"
                                         }`}
                                     >
-            {verification.status === "approved" && (
-                <BadgeCheck size={15} />
-            )}
-
-                                        {String(
-                                            verification.status || "not_submitted"
-                                        ).replaceAll("_", " ")}
-        </span>
+                            {verification.status === "approved" && <BadgeCheck size={15} />}
+                                        {String(verification.status || "not_submitted").replaceAll("_", " ")}
+                        </span>
                                 </div>
 
                                 {verification.documentType && (
                                     <p className="text-xs text-muted">
                                         Submitted document:{" "}
                                         <span className="font-semibold capitalize text-ink">
-                {String(verification.documentType).replaceAll("_", " ")}
-            </span>
-
+                                {String(verification.documentType).replaceAll("_", " ")}
+                            </span>
                                         {verification.submittedAt && (
                                             <>
                                                 {" "}· Submitted{" "}
@@ -1030,9 +1597,6 @@ export function Dashboard() {
                                     <div className="rounded-xl border border-success/20 bg-success-soft p-4">
                                         <p className="text-sm font-semibold text-success">
                                             Your identity has been verified.
-                                        </p>
-                                        <p className="mt-1 text-xs text-success">
-                                            Thank you. Your identity verification is complete.
                                         </p>
                                     </div>
                                 )}
@@ -1054,12 +1618,10 @@ export function Dashboard() {
                                         <p className="text-sm font-semibold text-danger">
                                             Your previous submission was rejected.
                                         </p>
-
                                         <p className="mt-1 text-xs leading-relaxed text-danger">
                                             {verification.rejectionReason ||
                                                 "Please submit a valid identity document again."}
                                         </p>
-
                                         <p className="mt-2 text-xs text-muted">
                                             Review the reason above before submitting another document.
                                         </p>
@@ -1083,7 +1645,6 @@ export function Dashboard() {
                                                     ? "Submit a new document"
                                                     : "Submit your identity document"}
                                             </h3>
-
                                             <p className="mt-1 text-xs leading-relaxed text-muted">
                                                 Select a government-issued identity document. Make sure
                                                 the image or scan is clear and all details are readable.
@@ -1098,7 +1659,6 @@ export function Dashboard() {
                                                 >
                                                     Document type
                                                 </label>
-
                                                 <select
                                                     id="verification-document-type"
                                                     value={verificationDocumentType}
@@ -1109,15 +1669,9 @@ export function Dashboard() {
                                                     className="min-h-11 w-full rounded-xl border border-line bg-cream px-3.5 text-sm text-ink outline-none focus:border-copper focus:ring-2 focus:ring-copper/15 disabled:opacity-60"
                                                 >
                                                     <option value="nin">National Identification Number (NIN)</option>
-                                                    <option value="international_passport">
-                                                        International Passport
-                                                    </option>
-                                                    <option value="drivers_license">
-                                                        Driver's Licence
-                                                    </option>
-                                                    <option value="voters_card">
-                                                        Voter's Card
-                                                    </option>
+                                                    <option value="international_passport">International Passport</option>
+                                                    <option value="drivers_license">Driver's Licence</option>
+                                                    <option value="voters_card">Voter's Card</option>
                                                 </select>
                                             </div>
 
@@ -1128,7 +1682,6 @@ export function Dashboard() {
                                                 >
                                                     Identity document
                                                 </label>
-
                                                 <input
                                                     key={verificationFile?.name || "verification-empty"}
                                                     id="verification-document"
@@ -1136,17 +1689,11 @@ export function Dashboard() {
                                                     accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
                                                     disabled={verificationBusy}
                                                     onChange={(event) => {
-                                                        setVerificationFile(
-                                                            event.target.files?.[0] || null
-                                                        );
-                                                        setVerificationNote({
-                                                            type: "",
-                                                            text: "",
-                                                        });
+                                                        setVerificationFile(event.target.files?.[0] || null);
+                                                        setVerificationNote({ type: "", text: "" });
                                                     }}
                                                     className="block min-h-11 w-full rounded-xl border border-line bg-cream p-2 text-xs text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-subtle file:px-3 file:py-2 file:text-xs file:font-semibold file:text-ink disabled:opacity-60"
                                                 />
-
                                                 <p className="text-[11px] text-muted">
                                                     JPEG, PNG, WebP or PDF. Maximum size: 10 MB.
                                                 </p>
@@ -1184,29 +1731,59 @@ export function Dashboard() {
                                         role="status"
                                         aria-live="polite"
                                         className={`text-sm font-medium ${
-                                            verificationNote.type === "error"
-                                                ? "text-danger"
-                                                : "text-success"
+                                            verificationNote.type === "error" ? "text-danger" : "text-success"
                                         }`}
                                     >
                                         {verificationNote.text}
                                     </p>
                                 )}
                             </div>
+                        )}
 
+                        {/* Profile visibility controls */}
+                        {profileExists && (
                             <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
-                                <button type="submit" disabled={profileSaving || profileLoading || profileLoadFailed} className="inline-flex min-h-11 items-center justify-center rounded-full bg-copper px-6 text-sm font-semibold text-white transition-all hover:bg-copper-deep disabled:cursor-not-allowed disabled:opacity-60">
-                                    {profileSaving ? "Saving profile…" : "Save profile"}
+                                <button
+                                    type="button"
+                                    onClick={handleVisibilityToggle}
+                                    disabled={visibilityBusy || profileLoading || profileLoadFailed}
+                                    className={`inline-flex min-h-11 items-center justify-center rounded-full border px-5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                                        isPublic
+                                            ? "border-line bg-paper text-ink hover:border-danger hover:text-danger"
+                                            : "border-success/30 bg-success-soft text-success hover:border-success"
+                                    }`}
+                                >
+                                    {visibilityBusy
+                                        ? "Updating…"
+                                        : isPublic
+                                            ? "Make profile private"
+                                            : "Publish profile"}
                                 </button>
-                                <button type="button" onClick={handleVisibilityToggle} disabled={!profileExists || visibilityBusy || profileLoading} className={`inline-flex min-h-11 items-center justify-center rounded-full border px-5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${isPublic ? "border-line bg-paper text-ink hover:border-danger hover:text-danger" : "border-success/30 bg-success-soft text-success hover:border-success"}`}>
-                                    {visibilityBusy ? "Updating…" : isPublic ? "Make profile private" : "Publish profile"}
-                                </button>
-                                {isPublic && <Link to={`/artisans/${user?.id || user?._id}`} className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-paper px-5 text-sm font-semibold text-ink no-underline transition hover:border-copper hover:text-copper">View public profile</Link>}
-                                {profileNote.text && <p role="status" className={`text-sm font-medium ${profileNote.type === "error" ? "text-danger" : "text-success"}`}>{profileNote.text}</p>}
+
+                                {isPublic && (
+                                    <Link
+                                        to={`/artisans/${user?.id || user?._id}`}
+                                        className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-paper px-5 text-sm font-semibold text-ink no-underline transition hover:border-copper hover:text-copper"
+                                    >
+                                        View public profile
+                                    </Link>
+                                )}
+
+                                {profileNote.text && (
+                                    <p
+                                        role="status"
+                                        className={`text-sm font-medium ${
+                                            profileNote.type === "error" ? "text-danger" : "text-success"
+                                        }`}
+                                    >
+                                        {profileNote.text}
+                                    </p>
+                                )}
                             </div>
-                        </form>
+                        )}
                     </section>
 
+                    {/* Portfolio remains separate from the profile photo and identity documents */}
                     <ArtisanPortfolioManager token={token} profileExists={profileExists} />
                 </div>
             )}
