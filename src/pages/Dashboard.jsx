@@ -944,53 +944,89 @@ export function Dashboard() {
                     }
                 />
 
-                <StatCard
-                    label={isArtisan ? "Profile Readiness" : "Completed Jobs"}
-                    value={
-                        isArtisan
-                            ? profileLoading
-                                ? "Loading..."
-                                : profileLoadFailed
-                                    ? "Unavailable"
-                                    : profileExists && skills.trim() && years !== "" && bio.trim() && serviceLocations.some((location) => location.area.trim())
-                                        ? "Ready"
-                                        : "Incomplete"
-                            : jobsLoading
-                                ? "—"
-                                : String(completedJobsCount)
-                    }
-                    description={
-                        isArtisan
-                            ? "Complete your trade bio to win more bids"
-                            : "Jobs signed off and paid out"
-                    }
-                    icon={isArtisan ? UserCheck : CheckCircle2}
-                    badge={
-                        isArtisan
-                            ? profileLoading
-                                ? {
-                                    text: "Checking profile",
-                                    tone: "warning",
-                                }
-                                : profileLoadFailed
+                {isArtisan ? (
+                    <>
+                        <StatCard
+                            label="Confirmed Jobs"
+                            value={
+                                profileLoading
+                                    ? "—"
+                                    : profileLoadFailed
+                                        ? "Unavailable"
+                                        : typeof artisanProfile?.totalJobsCompleted === "number" &&
+                                        Number.isFinite(artisanProfile.totalJobsCompleted)
+                                            ? String(artisanProfile.totalJobsCompleted)
+                                            : "—"
+                            }
+                            description="Completed jobs confirmed by customers"
+                            icon={CheckCircle2}
+                            badge={{
+                                text: "Verified work",
+                                tone: "success",
+                            }}
+                        />
+
+                        <StatCard
+                            label="Profile Readiness"
+                            value={
+                                profileLoading
+                                    ? "Loading..."
+                                    : profileLoadFailed
+                                        ? "Unavailable"
+                                        : profileExists &&
+                                        skills.trim() &&
+                                        years !== "" &&
+                                        bio.trim() &&
+                                        serviceLocations.some((location) => location.area.trim())
+                                            ? "Ready"
+                                            : "Incomplete"
+                            }
+                            description="Complete your trade bio to win more bids"
+                            icon={UserCheck}
+                            badge={
+                                profileLoading
                                     ? {
-                                        text: "Unable to verify",
+                                        text: "Checking profile",
                                         tone: "warning",
                                     }
-                                    : {
-                                        text: profileExists && skills.trim() && years !== "" && bio.trim() && serviceLocations.some((location) => location.area.trim())
-                                            ? "Profile complete"
-                                            : "Action needed",
-                                        tone: profileExists && skills.trim() && years !== "" && bio.trim() && serviceLocations.some((location) => location.area.trim())
-                                            ? "success"
-                                            : "warning",
-                                    }
-                            : {
-                                text: "Account Active",
-                                tone: "success",
+                                    : profileLoadFailed
+                                        ? {
+                                            text: "Unable to verify",
+                                            tone: "warning",
+                                        }
+                                        : {
+                                            text:
+                                                profileExists &&
+                                                skills.trim() &&
+                                                years !== "" &&
+                                                bio.trim() &&
+                                                serviceLocations.some((location) => location.area.trim())
+                                                    ? "Profile complete"
+                                                    : "Action needed",
+                                            tone:
+                                                profileExists &&
+                                                skills.trim() &&
+                                                years !== "" &&
+                                                bio.trim() &&
+                                                serviceLocations.some((location) => location.area.trim())
+                                                    ? "success"
+                                                    : "warning",
+                                        }
                             }
-                    }
-                />
+                        />
+                    </>
+                ) : (
+                    <StatCard
+                        label="Completed Jobs"
+                        value={jobsLoading ? "—" : String(completedJobsCount)}
+                        description="Jobs signed off and paid out"
+                        icon={CheckCircle2}
+                        badge={{
+                            text: "Account Active",
+                            tone: "success",
+                        }}
+                    />
+                )}
             </section>
 
             {/* Primary Action Strip */}

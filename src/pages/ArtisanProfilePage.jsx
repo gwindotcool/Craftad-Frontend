@@ -87,6 +87,12 @@ export function ArtisanProfilePage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [retryCount, setRetryCount] = useState(0);
+    const [showcases, setShowcases] = useState([]);
+    const [showcasePage, setShowcasePage] = useState(1);
+    const [showcasePagination, setShowcasePagination] = useState(null);
+    const [showcaseLoading, setShowcaseLoading] = useState(true);
+    const [showcaseError, setShowcaseError] = useState("");
+    const [showcaseRetry, setShowcaseRetry] = useState(0);
 
     useEffect(() => {
         let active = true;
@@ -122,6 +128,53 @@ export function ArtisanProfilePage() {
             active = false;
         };
     }, [artisanId, retryCount]);
+
+    useEffect(() => {
+        let active = true;
+
+        const loadShowcases = async () => {
+            setShowcaseLoading(true);
+            setShowcaseError("");
+
+            try {
+                const response = await craftad.publicArtisanWorkShowcases(
+                    artisanId,
+                    showcasePage,
+                    10
+                );
+
+                if (!active) return;
+
+                const pagination = response.pagination || null;
+
+                setShowcases(response.items || []);
+                setShowcasePagination(pagination);
+
+// If showcases were removed and the requested page no longer exists,
+// return to the last available page.
+                if (pagination && showcasePage > Math.max(1, pagination.pages)) {
+                    setShowcasePage(Math.max(1, pagination.pages));
+                }
+            } catch (requestError) {
+                if (!active) return;
+
+                setShowcaseError(
+                    requestError.message ||
+                    "Unable to load this artisan's Work Gallery."
+                );
+            } finally {
+                if (active) {
+                    setShowcaseLoading(false);
+                }
+            }
+        };
+
+        loadShowcases();
+
+        return () => {
+            active = false;
+        };
+    }, [artisanId, showcasePage, showcaseRetry]);
 
     if (loading) {
         return <main className="mx-auto min-h-screen max-w-5xl px-4 py-16 sm:px-6"><div className="h-72 animate-pulse rounded-3xl border border-line bg-cream" /></main>;
@@ -226,6 +279,123 @@ export function ArtisanProfilePage() {
                                     alt={media.caption || `${artisan.displayName}'s portfolio work`}
                                     className="aspect-[4/3] w-full object-cover"
                                 />{media.caption && <figcaption className="p-3 text-xs text-muted">{media.caption}</figcaption>}</figure>)}</div> : <p className="mt-2 text-sm text-muted">No portfolio images have been shared yet.</p>}
+                            </section>
+                            <section>
+                                <div className="flex flex-wrap items-end justify-between gap-3">
+                                    <div>
+                                        <h2 className="text-lg font-semibold">Verified Work Gallery</h2>
+                                        <p className="mt-1 text-xs text-muted">
+                                            Completed jobs shared with customer approval.
+                                        </p>
+                                    </div>
+
+                                    <div className="flex items-center gap-3">
+                                        {showcasePagination?.total > 0 && (
+                                            <span className="text-xs font-medium text-muted">
+            {showcasePagination.total} verified projects
+        </span>
+                                        )}
+
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowcaseRetry((value) => value + 1)}
+                                            disabled={showcaseLoading}
+                                            className="rounded-full border border-line px-3 py-2 text-xs font-semibold text-ink transition hover:border-copper disabled:cursor-not-allowed disabled:opacity-40"
+                                        >
+                                            {showcaseLoading ? "Refreshing..." : "Refresh gallery"}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {showcaseLoading ? (
+                                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                                        {[1, 2].map((item) => (
+                                            <div
+                                                key={item}
+                                                className="aspect-[4/3] animate-pulse rounded-2xl border border-line bg-subtle"
+                                            />
+                                        ))}
+                                    </div>
+                                ) : showcaseError ? (
+                                    <div className="mt-4 rounded-2xl border border-danger/20 bg-danger-soft p-4">
+                                        <p className="text-sm text-danger">{showcaseError}</p>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowcaseRetry((value) => value + 1)}
+                                            className="mt-3 text-xs font-semibold text-danger underline"
+                                        >
+                                            Try again
+                                        </button>
+                                    </div>
+                                ) : showcases.length > 0 ? (
+                                    <>
+                                        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                                            {showcases.map((showcase) => (
+                                                <article
+                                                    key={showcase.id}
+                                                    className="overflow-hidden rounded-2xl border border-line bg-paper"
+                                                >
+                                                    {showcase.images?.length > 0 && (
+                                                        <div className="grid grid-cols-2 gap-1 bg-subtle">
+                                                            {showcase.images.slice(0, 4).map((image, index) => (
+                                                                <PortfolioImage
+                                                                    key={`${showcase.id}-${index}`}
+                                                                    src={image.url}
+                                                                    alt={`Verified project image ${index + 1}`}
+                                                                    className="aspect-[4/3] w-full object-cover"
+                                                                />
+                                                            ))}
+                                                        </div>
+                                                    )}
+
+                                                    <div className="p-4">
+                                                        <p className="whitespace-pre-line text-sm leading-6 text-ink">
+                                                            {showcase.description}
+                                                        </p>
+
+                                                        <p className="mt-3 text-[11px] text-muted">
+                                                            Shared {formatDate(showcase.publishedAt)}
+                                                        </p>
+                                                    </div>
+                                                </article>
+                                            ))}
+                                        </div>
+
+                                        {showcasePagination?.pages > 1 && (
+                                            <div className="mt-5 flex items-center justify-between gap-3">
+                                                <button
+                                                    type="button"
+                                                    disabled={showcasePage <= 1 || showcaseLoading}
+                                                    onClick={() => setShowcasePage((page) => Math.max(1, page - 1))}
+                                                    className="rounded-full border border-line px-4 py-2 text-xs font-semibold text-ink transition hover:border-copper disabled:cursor-not-allowed disabled:opacity-40"
+                                                >
+                                                    Previous
+                                                </button>
+
+                                                <span className="text-xs text-muted">
+                        Page {showcasePagination.page} of {showcasePagination.pages}
+                    </span>
+
+                                                <button
+                                                    type="button"
+                                                    disabled={
+                                                        showcasePage >= showcasePagination.pages ||
+                                                        showcaseLoading
+                                                    }
+                                                    onClick={() => setShowcasePage((page) => page + 1)}
+                                                    className="rounded-full border border-line px-4 py-2 text-xs font-semibold text-ink transition hover:border-copper disabled:cursor-not-allowed disabled:opacity-40"
+                                                >
+                                                    Next
+                                                </button>
+                                            </div>
+                                        )}
+                                    </>
+                                ) : (
+                                    <p className="mt-3 rounded-2xl border border-dashed border-line bg-paper p-5 text-sm text-muted">
+                                        No verified work has been shared publicly yet.
+                                    </p>
+                                )}
                             </section>
                             <section>
                                 <h2 className="text-lg font-semibold">Customer reviews</h2>

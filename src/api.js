@@ -109,6 +109,7 @@ export const craftad = {
     updateArtisan: (token, body) => request("/api/artisans/update", { method: "PATCH", body: JSON.stringify(body) }, token),
     publicArtisans: (query = "") => request(`/api/artisans/public${query ? `?${query}` : ""}`),
     publicArtisan: (artisanId) => request(`/api/artisans/public/${encodeURIComponent(artisanId)}`),
+    publicArtisanWorkShowcases: (artisanId, page = 1, limit = 10) => request(`/api/artisans/public/${encodeURIComponent(artisanId)}/work-showcases?page=${page}&limit=${limit}`),
     updateArtisanVisibility: (token, isPublic) => request("/api/artisans/me/visibility", { method: "PATCH", body: JSON.stringify({ isPublic }) }, token),
     artisanVerification: (token) => request("/api/artisans/me/verification", {}, token),
     submitArtisanVerification: (token, formData) => request("/api/artisans/me/verification", {method: "POST", body: formData,}, token),
