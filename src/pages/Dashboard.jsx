@@ -16,6 +16,11 @@ import {
     Camera,
     Pencil,
     X,
+    Bell,
+    LayoutDashboard,
+    MessageCircle,
+    UserRound,
+    ShieldCheck,
 } from "lucide-react";
 
 import { craftad, listOf } from "../api";
@@ -24,7 +29,7 @@ import { ArtisanDiscovery } from "../components/ArtisanDiscovery";
 import { ArtisanPortfolioManager } from "../components/ArtisanPortfolioManager";
 
 const ACTIVE_JOB_STATUSES = ["open", "assigned", "in_progress"];
-const COMPLETED_JOB_STATUSES = ["completed", "customer_confirmed", "paid"];
+const COMPLETED_JOB_STATUSES = ["completed", "customer_confirmed"];
 
 function formatNaira(amount) {
     const value = Number(amount);
@@ -253,6 +258,26 @@ export function Dashboard() {
 
         return () => URL.revokeObjectURL(previewUrl);
     }, [profilePhotoFile]);
+
+    const [coverPhotoFile, setCoverPhotoFile] = useState(null);
+    const [coverPhotoBusy, setCoverPhotoBusy] = useState(false);
+    const [coverPhotoNote, setCoverPhotoNote] = useState({
+        type: "",
+        text: "",
+    });
+    const [coverPhotoPreview, setCoverPhotoPreview] = useState("");
+
+    useEffect(() => {
+        if (!coverPhotoFile) {
+            setCoverPhotoPreview("");
+            return;
+        }
+
+        const previewUrl = URL.createObjectURL(coverPhotoFile);
+        setCoverPhotoPreview(previewUrl);
+
+        return () => URL.revokeObjectURL(previewUrl);
+    }, [coverPhotoFile]);
     const [balanceVisible, setBalanceVisible] = useState(true);
 
     function updateServiceLocation(index, field, value) {
@@ -670,6 +695,96 @@ export function Dashboard() {
             setProfilePhotoBusy(false);
         }
     }
+    async function handleCoverPhotoUpload() {
+        if (!coverPhotoFile || coverPhotoBusy) return;
+
+        const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+        if (!allowedTypes.includes(coverPhotoFile.type)) {
+            setCoverPhotoNote({
+                type: "error",
+                text: "Choose a JPEG, PNG, or WebP image.",
+            });
+            return;
+        }
+
+        if (coverPhotoFile.size > 5 * 1024 * 1024) {
+            setCoverPhotoNote({
+                type: "error",
+                text: "Your cover photo must not exceed 5 MB.",
+            });
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("image", coverPhotoFile);
+
+        setCoverPhotoBusy(true);
+        setCoverPhotoNote({ type: "", text: "" });
+
+        try {
+            await craftad.uploadArtisanCoverPhoto(token, formData);
+
+            const refreshed = await craftad.artisanMe(token);
+            const savedProfile = refreshed?.artisan;
+
+            if (!savedProfile) {
+                throw new Error(
+                    "Cover photo uploaded, but the profile could not be refreshed. Please refresh your dashboard."
+                );
+            }
+
+            setArtisanProfile(savedProfile);
+            setCoverPhotoFile(null);
+
+            setCoverPhotoNote({
+                type: "success",
+                text: "Cover photo updated successfully.",
+            });
+        } catch (error) {
+            setCoverPhotoNote({
+                type: "error",
+                text: error?.message || "Could not upload your cover photo.",
+            });
+        } finally {
+            setCoverPhotoBusy(false);
+        }
+    }
+
+    async function handleCoverPhotoDelete() {
+        if (coverPhotoBusy || !artisanProfile?.coverPhoto?.url) return;
+
+        setCoverPhotoBusy(true);
+        setCoverPhotoNote({ type: "", text: "" });
+
+        try {
+            await craftad.deleteArtisanCoverPhoto(token);
+
+            const refreshed = await craftad.artisanMe(token);
+            const savedProfile = refreshed?.artisan;
+
+            if (!savedProfile) {
+                throw new Error(
+                    "Cover photo removed, but the profile could not be refreshed. Please refresh your dashboard."
+                );
+            }
+
+            setArtisanProfile(savedProfile);
+            setCoverPhotoFile(null);
+
+            setCoverPhotoNote({
+                type: "success",
+                text: "Cover photo removed.",
+            });
+        } catch (error) {
+            setCoverPhotoNote({
+                type: "error",
+                text: error?.message || "Could not remove your cover photo.",
+            });
+        } finally {
+            setCoverPhotoBusy(false);
+        }
+    }
 
     async function handleVerificationSubmit() {
         if (verificationBusy) return;
@@ -796,9 +911,93 @@ export function Dashboard() {
     }
 
     return (
-        <div className="mx-auto w-full max-w-[1440px] space-y-8 pb-12 sm:space-y-10">
+        <div
+            className={`mx-auto w-full max-w-[1440px] pb-12 ${
+                isArtisan
+                    ? "grid grid-cols-1 gap-6 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-8"
+                    : ""
+            }`}
+        >
+            {isArtisan && (
+                <aside className="min-w-0 lg:sticky lg:top-6 lg:h-fit">
+                    <div className="rounded-2xl border border-line bg-cream p-4 shadow-card lg:p-5">
+                        <div className="mb-5 hidden lg:block">
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-copper">
+                                Artisan workspace
+                            </p>
+                            <h2 className="mt-1 font-display text-xl font-semibold text-ink">
+                                Your workspace
+                            </h2>
+                        </div>
+
+                        <nav
+                            aria-label="Artisan dashboard navigation"
+                            className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible"
+                        >
+                            <a
+                                href="#dashboard-overview"
+                                className="inline-flex shrink-0 items-center gap-3 rounded-xl bg-subtle px-3 py-3 text-sm font-semibold text-ink no-underline transition hover:bg-subtle/70"
+                            >
+                                <LayoutDashboard size={18} />
+                                Dashboard
+                            </a>
+
+                            <a
+                                href="#artisan-profile"
+                                className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
+                            >
+                                <UserRound size={18} />
+                                My Profile
+                            </a>
+
+                            <Link
+                                to="/jobs"
+                                className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
+                            >
+                                <BriefcaseBusiness size={18} />
+                                Jobs
+                            </Link>
+
+                            <Link
+                                to="/chat"
+                                className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
+                            >
+                                <MessageCircle size={18} />
+                                Messages
+                            </Link>
+
+                            <Link
+                                to="/wallet"
+                                className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
+                            >
+                                <Wallet size={18} />
+                                Wallet
+                            </Link>
+
+                            <Link
+                                to="/notifications"
+                                className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
+                            >
+                                <Bell size={18} />
+                                Notifications
+                            </Link>
+
+                            <a
+                                href="#artisan-verification"
+                                className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
+                            >
+                                <ShieldCheck size={18} />
+                                Verification
+                            </a>
+                        </nav>
+                    </div>
+                </aside>
+            )}
+
+            <main className="min-w-0 space-y-8 sm:space-y-10">
             {/* Welcome Banner (Role-tinted: Pine for Artisans, Espresso/Copper for Customers) */}
             <section
+                id="dashboard-overview"
                 className={`relative isolate overflow-hidden rounded-[2rem] border border-white/10 p-6 text-[#F5EFE7] shadow-raised sm:p-9 lg:p-10 ${
                     isArtisan
                         ? "bg-gradient-to-br from-[#192B23] via-[#243D32] to-[#1D3229]"
@@ -1178,7 +1377,10 @@ export function Dashboard() {
 
             {isArtisan && (
                 <div className="space-y-6">
-                    <section className="rounded-3xl border border-line bg-cream p-6 shadow-card sm:p-8">
+                    <section
+                        id="artisan-profile"
+                        className="rounded-3xl border border-line bg-cream p-6 shadow-card sm:p-8"
+                    >
                         {/* Profile heading */}
                         <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                             <div>
@@ -1525,6 +1727,121 @@ export function Dashboard() {
                                     </div>
                                 </div>
 
+                                {/* Cover photo management */}
+                                <div className="space-y-4 rounded-2xl border border-line bg-paper p-4 sm:p-5">
+                                    <div>
+                                        <h3 className="text-sm font-semibold text-ink">
+                                            Profile cover photo
+                                        </h3>
+                                        <p className="mt-1 text-xs leading-relaxed text-muted">
+                                            This image appears at the top of your public artisan profile.
+                                        </p>
+                                    </div>
+
+                                    <div className="relative h-36 overflow-hidden rounded-xl bg-gradient-to-r from-[#243D32] to-[#42634E] sm:h-44">
+                                        {coverPhotoPreview ? (
+                                            <img
+                                                src={coverPhotoPreview}
+                                                alt="Selected cover photo preview"
+                                                className="h-full w-full object-cover"
+                                            />
+                                        ) : artisanProfile.coverPhoto?.url ? (
+                                            <img
+                                                src={artisanProfile.coverPhoto.url}
+                                                alt="Your current profile cover"
+                                                className="h-full w-full object-cover"
+                                            />
+                                        ) : (
+                                            <div className="flex h-full items-center justify-center px-4 text-sm text-white/80">
+                                                No cover photo uploaded
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        <label
+                                            htmlFor="artisan-cover-photo"
+                                            className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-line px-4 text-xs font-semibold text-ink transition hover:border-copper hover:text-copper ${
+                                                coverPhotoBusy ? "pointer-events-none opacity-50" : ""
+                                            }`}
+                                        >
+                                            <Camera size={14} />
+                                            {artisanProfile.coverPhoto?.url
+                                                ? "Change cover photo"
+                                                : "Choose cover photo"}
+                                        </label>
+
+                                        <input
+                                            id="artisan-cover-photo"
+                                            type="file"
+                                            accept="image/jpeg,image/png,image/webp"
+                                            className="hidden"
+                                            disabled={coverPhotoBusy}
+                                            onChange={(event) => {
+                                                setCoverPhotoFile(
+                                                    event.target.files?.[0] || null
+                                                );
+                                                setCoverPhotoNote({
+                                                    type: "",
+                                                    text: "",
+                                                });
+                                                event.target.value = "";
+                                            }}
+                                        />
+
+                                        {artisanProfile.coverPhoto?.url && (
+                                            <button
+                                                type="button"
+                                                onClick={handleCoverPhotoDelete}
+                                                disabled={coverPhotoBusy}
+                                                className="text-xs font-medium text-danger hover:underline disabled:opacity-50"
+                                            >
+                                                Remove cover
+                                            </button>
+                                        )}
+                                    </div>
+
+                                    {coverPhotoFile && (
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="min-w-0 flex-1 text-xs text-muted">
+                                                {coverPhotoFile.name} ·{" "}
+                                                {(coverPhotoFile.size / (1024 * 1024)).toFixed(2)} MB
+                                            </span>
+
+                                            <button
+                                                type="button"
+                                                onClick={handleCoverPhotoUpload}
+                                                disabled={coverPhotoBusy}
+                                                className="min-h-10 rounded-full bg-copper px-4 text-xs font-semibold text-white hover:bg-copper-deep disabled:opacity-50"
+                                            >
+                                                {coverPhotoBusy ? "Uploading…" : "Upload cover"}
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={() => setCoverPhotoFile(null)}
+                                                disabled={coverPhotoBusy}
+                                                className="min-h-10 rounded-full border border-line px-4 text-xs font-semibold text-ink disabled:opacity-50"
+                                            >
+                                                Cancel
+                                            </button>
+                                        </div>
+                                    )}
+
+                                    {coverPhotoNote.text && (
+                                        <p
+                                            role="status"
+                                            className={`text-sm font-medium ${
+                                                coverPhotoNote.type === "error"
+                                                    ? "text-danger"
+                                                    : "text-success"
+                                            }`}
+                                        >
+                                            {coverPhotoNote.text}
+                                        </p>
+                                    )}
+                                </div>
+
                                 {/* Selected photo preview and upload */}
                                 {profilePhotoFile && (
                                     <div className="flex flex-col gap-4 rounded-2xl border border-line bg-paper p-4 sm:flex-row sm:items-center">
@@ -1583,7 +1900,10 @@ export function Dashboard() {
 
                         {/* Identity verification stays outside the edit form */}
                         {profileExists && (
-                            <div className="space-y-4 rounded-2xl border border-line bg-paper p-5 sm:p-6">
+                            <div
+                                id="artisan-verification"
+                                className="space-y-4 rounded-2xl border border-line bg-paper p-5 sm:p-6"
+                            >
                                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                                     <div>
                                         <div className="flex items-center gap-2">
@@ -1824,6 +2144,7 @@ export function Dashboard() {
                 </div>
             )}
 
+            </main>
         </div>
     );
 }
