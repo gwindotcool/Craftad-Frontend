@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, BadgeCheck, BriefcaseBusiness, MapPin, Star } from "lucide-react";
+import { ArrowLeft, CircleCheck, BadgeCheck, BriefcaseBusiness, MapPin, Star } from "lucide-react";
 import { craftad } from "../api";
 import { useSession } from "../session";
 
@@ -48,6 +48,23 @@ function getTierLabel(tier) {
     };
 
     return tierLabels[tier] || "Rising Artisan";
+}
+function getPublicServiceLocations(artisan) {
+    if (
+        Array.isArray(artisan?.serviceLocations) &&
+        artisan.serviceLocations.length > 0
+    ) {
+        return artisan.serviceLocations.filter(
+            (location) => location.area?.trim()
+        );
+    }
+
+    return (artisan?.serviceAreas || [])
+        .filter((area) => typeof area === "string" && area.trim())
+        .map((area) => ({
+            area,
+            radiusKm: artisan.serviceRadiusKm || 10,
+        }));
 }
 function PortfolioImage({ src, alt, className = "" }) {
     const [failed, setFailed] = useState(false);
@@ -243,15 +260,16 @@ export function ArtisanProfilePage() {
 
                                     <div className="min-w-0 pb-1">
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <h1 className="font-display text-2xl font-semibold text-ink sm:text-3xl">
+                                            <h1 className="font-display text-2xl font-bold tracking-tight text-[#1F3A2C] sm:text-3xl">
                                                 {artisan.displayName}
                                             </h1>
-
                                             {artisan.isIdentityVerified && (
-                                                <BadgeCheck
-                                                    size={22}
-                                                    className="shrink-0 text-blue-600"
+                                                <CircleCheck
+                                                    size={21}
+                                                    strokeWidth={2.5}
+                                                    className="shrink-0 text-[#1877F2]"
                                                     aria-label="Identity verified"
+                                                    title="Identity verified"
                                                 />
                                             )}
                                         </div>
@@ -285,13 +303,6 @@ export function ArtisanProfilePage() {
                 <span className="inline-flex items-center rounded-full bg-[#F8EAD5] px-3 py-2 text-xs font-semibold text-[#80531E]">
                     {getTierLabel(artisan.tier)}
                 </span>
-
-                                    {artisan.isIdentityVerified && (
-                                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
-                        <BadgeCheck size={14} />
-                        Verified artisan
-                    </span>
-                                    )}
                                 </div>
                             </div>
 
@@ -588,62 +599,52 @@ export function ArtisanProfilePage() {
 
 
                         <aside className="space-y-5 lg:sticky lg:top-6 lg:self-start">
-                            <div className="flex items-center gap-2">
+
+                            <div className="rounded-2xl border border-line bg-white p-5 shadow-sm">
                                 <div className="flex items-center gap-2">
-                                    <MapPin size={17} className="text-copper" />
-                                    <h2 className="text-sm font-semibold text-ink">
+                                    <MapPin size={18} className="text-copper" />
+                                    <h2 className="font-display text-lg font-semibold text-[#284536]">
                                         Areas served
                                     </h2>
                                 </div>
+
                                 <p className="mt-2 text-xs leading-5 text-muted">
-                                    Locations where this artisan is available to provide services.
-                                    These are service areas, not necessarily their home location.
+                                    Places where this artisan is available to take jobs.
+                                    These locations are service coverage, not necessarily their home address.
                                 </p>
 
-                                <div className="mt-4 space-y-3">
-                                    {(
-                                        Array.isArray(artisan.serviceLocations) &&
-                                        artisan.serviceLocations.length > 0
-                                            ? artisan.serviceLocations
-                                            : (artisan.serviceAreas || []).map((area) => ({
-                                                area,
-                                                radiusKm: artisan.serviceRadiusKm || 10,
-                                            }))
-                                    ).length > 0 ? (
-                                        (
-                                            Array.isArray(artisan.serviceLocations) &&
-                                            artisan.serviceLocations.length > 0
-                                                ? artisan.serviceLocations
-                                                : (artisan.serviceAreas || []).map((area) => ({
-                                                    area,
-                                                    radiusKm: artisan.serviceRadiusKm || 10,
-                                                }))
-                                        ).map((location, index) => (
+                                <div className="mt-5 space-y-2.5">
+                                    {getPublicServiceLocations(artisan).length > 0 ? (
+                                        getPublicServiceLocations(artisan).map((location, index) => (
                                             <div
                                                 key={`${location.area}-${index}`}
-                                                className="rounded-xl bg-paper p-3"
+                                                className="flex items-center justify-between gap-3 rounded-xl border border-line bg-cream p-3"
                                             >
-                                                <div className="flex items-start justify-between gap-3">
-                            <span className="flex min-w-0 items-start gap-2 text-sm font-medium text-ink">
-                                <MapPin
-                                    size={15}
-                                    className="mt-0.5 shrink-0 text-copper"
-                                />
-                                <span>{location.area}</span>
-                            </span>
+                                                <div className="flex min-w-0 items-center gap-2.5">
+                                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8EFE9]">
+                                                        <MapPin size={15} className="text-[#315A43]" />
+                                                    </div>
 
-                                                    <span className="shrink-0 rounded-full border border-line bg-white px-2 py-1 text-[10px] font-semibold text-muted">
-                                {location.radiusKm} km
-                            </span>
+                                                    <span className="min-w-0 break-words text-sm font-semibold text-[#284536]">
+                            {location.area}
+                        </span>
                                                 </div>
+
+                                                <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-muted">
+                        {location.radiusKm || 10} km
+                    </span>
                                             </div>
                                         ))
                                     ) : (
-                                        <p className="rounded-xl border border-dashed border-line bg-paper p-4 text-sm text-muted">
-                                            This artisan has not specified their service areas yet.
+                                        <p className="rounded-xl border border-dashed border-line bg-cream p-4 text-sm text-muted">
+                                            This artisan has not added any service areas yet.
                                         </p>
                                     )}
                                 </div>
+
+                                <p className="mt-4 text-[11px] leading-5 text-muted">
+                                    Confirm travel availability with the artisan before a job is accepted.
+                                </p>
                             </div>
 
                             <div className="rounded-2xl border border-line bg-[#263F33] p-5 text-white shadow-sm">

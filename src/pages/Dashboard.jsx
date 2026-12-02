@@ -21,6 +21,7 @@ import {
     MessageCircle,
     UserRound,
     ShieldCheck,
+    CircleCheck
 } from "lucide-react";
 
 import { craftad, listOf } from "../api";
@@ -279,6 +280,8 @@ export function Dashboard() {
         return () => URL.revokeObjectURL(previewUrl);
     }, [coverPhotoFile]);
     const [balanceVisible, setBalanceVisible] = useState(true);
+    const [activeDashboardSection, setActiveDashboardSection] =
+        useState("overview");
 
     function updateServiceLocation(index, field, value) {
         setServiceLocations((current) =>
@@ -934,22 +937,33 @@ export function Dashboard() {
                             aria-label="Artisan dashboard navigation"
                             className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible"
                         >
-                            <a
-                                href="#dashboard-overview"
-                                className="inline-flex shrink-0 items-center gap-3 rounded-xl bg-subtle px-3 py-3 text-sm font-semibold text-ink no-underline transition hover:bg-subtle/70"
+                            <button
+                                type="button"
+                                onClick={() => setActiveDashboardSection("overview")}
+                                aria-current={activeDashboardSection === "overview" ? "page" : undefined}
+                                className={`inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ${
+                                    activeDashboardSection === "overview"
+                                        ? "bg-subtle font-semibold text-ink"
+                                        : "font-medium text-muted hover:bg-subtle hover:text-ink"
+                                }`}
                             >
                                 <LayoutDashboard size={18} />
                                 Dashboard
-                            </a>
+                            </button>
 
-                            <a
-                                href="#artisan-profile"
-                                className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
+                            <button
+                                type="button"
+                                onClick={() => setActiveDashboardSection("profile")}
+                                aria-current={activeDashboardSection === "profile" ? "page" : undefined}
+                                className={`inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ${
+                                    activeDashboardSection === "profile"
+                                        ? "bg-subtle font-semibold text-ink"
+                                        : "font-medium text-muted hover:bg-subtle hover:text-ink"
+                                }`}
                             >
                                 <UserRound size={18} />
                                 My Profile
-                            </a>
-
+                            </button>
                             <Link
                                 to="/jobs"
                                 className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
@@ -982,118 +996,205 @@ export function Dashboard() {
                                 Notifications
                             </Link>
 
-                            <a
-                                href="#artisan-verification"
-                                className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
+                            <button
+                                type="button"
+                                onClick={() => setActiveDashboardSection("verification")}
+                                aria-current={activeDashboardSection === "verification" ? "page" : undefined}
+                                className={`inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ${
+                                    activeDashboardSection === "verification"
+                                        ? "bg-subtle font-semibold text-ink"
+                                        : "font-medium text-muted hover:bg-subtle hover:text-ink"
+                                }`}
                             >
                                 <ShieldCheck size={18} />
                                 Verification
-                            </a>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveDashboardSection("portfolio")}
+                                aria-current={activeDashboardSection === "portfolio" ? "page" : undefined}
+                                className={`inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ${
+                                    activeDashboardSection === "portfolio"
+                                        ? "bg-subtle font-semibold text-ink"
+                                        : "font-medium text-muted hover:bg-subtle hover:text-ink"
+                                }`}
+                            >
+                                <BriefcaseBusiness size={18} />
+                                Portfolio
+                            </button>
                         </nav>
                     </div>
                 </aside>
             )}
 
             <main className="min-w-0 space-y-8 sm:space-y-10">
-            {/* Welcome Banner (Role-tinted: Pine for Artisans, Espresso/Copper for Customers) */}
-            <section
-                id="dashboard-overview"
-                className={`relative isolate overflow-hidden rounded-[2rem] border border-white/10 p-6 text-[#F5EFE7] shadow-raised sm:p-9 lg:p-10 ${
-                    isArtisan
-                        ? "bg-gradient-to-br from-[#192B23] via-[#243D32] to-[#1D3229]"
-                        : "bg-gradient-to-br from-[#1D1815] via-[#2A201A] to-[#853C22]"
-                }`}
-            >
                 <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full border border-white/10 bg-white/5 blur-2xl"
-                />
+                    hidden={isArtisan && activeDashboardSection !== "overview"}
+                    className="space-y-8 sm:space-y-10"
+                >
 
-                <div className="relative z-10 flex flex-col justify-between gap-7 sm:flex-row sm:items-center">
-                    <div className="max-w-2xl space-y-3.5">
-                        <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#F5EFE7] backdrop-blur-md">
-              <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                      isArtisan ? "bg-[#7AC7A4]" : "bg-[#F29C77]"
-                  }`}
-              />
-                            {isArtisan ? "Artisan Workspace" : "Customer Workspace"}
-                        </div>
-
-                        <div className="space-y-2">
-                            <h1 className="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-5xl">
-                                Welcome back, {user?.fullName?.split(" ")[0] || "there"}.
-                            </h1>
-
-                            <p className="max-w-xl text-sm leading-relaxed text-[#F5EFE7]/80 sm:text-base">
-                                {isArtisan
-                                    ? "Browse open local jobs, submit competitive quotes, and track your escrow payouts."
-                                    : "Post new jobs, compare artisan quotes, and monitor active milestones in one place."}
-                            </p>
-                            {isArtisan && (
-                                <div className="flex flex-wrap items-center gap-2 pt-2">
-                                    {!profileLoading &&
-                                        !profileLoadFailed &&
-                                        artisanProfile && (
-                                            <span
-                                                title="Reputation level earned through completed jobs and customer reviews"
-                                                className="inline-flex items-center rounded-full border border-[#D6B47A]/40 bg-[#D6B47A]/15 px-3 py-1.5 text-xs font-semibold text-[#F1D7A8]"
-                                            >
-                    {getTierLabel(artisanProfile.tier)}
-                </span>
-                                        )}
-
-                                    {verification.status === "approved" && (
-                                        <span
-                                            title="Your identity has been verified by Craftad"
-                                            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-300/15 px-3 py-1.5 text-xs font-semibold text-emerald-100"
-                                        >
-                <BadgeCheck size={14} />
-                Identity verified
-            </span>
-                                    )}
-                                </div>
+                {/* Dashboard welcome and artisan identity */}
+                {isArtisan ? (
+                    <section className="relative isolate overflow-hidden rounded-[2rem] border border-white/10 bg-[#243D32] text-white shadow-raised">
+                        {/* Cover photo */}
+                        <div className="absolute inset-0">
+                            {artisanProfile?.coverPhoto?.url && (
+                                <img
+                                    src={artisanProfile.coverPhoto.url}
+                                    alt=""
+                                    aria-hidden="true"
+                                    className="h-full w-full object-cover"
+                                />
                             )}
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/10" />
                         </div>
-                    </div>
 
-                    <div className="flex shrink-0 items-center gap-2.5">
-                        <button
-                            type="button"
-                            onClick={() => loadDashboard(true)}
-                            disabled={jobsLoading || refreshing}
-                            aria-label="Refresh workspace"
-                            title="Refresh workspace"
-                            className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20 disabled:opacity-50"
-                        >
-                            <RefreshCw
-                                size={17}
-                                className={refreshing ? "animate-spin" : ""}
-                            />
-                        </button>
+                        <div className="relative z-10 p-6 sm:p-8 lg:p-10">
+                            <div className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
+                                <div className="min-w-0 space-y-5">
+                                <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#F5EFE7]">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-[#7AC7A4]" />
+                                    Artisan workspace
+                                </span>
 
-                        {isArtisan ? (
-                            <Link
-                                to="/jobs?view=all"
-                                className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[#FFFCF6] px-6 text-sm font-semibold text-[#211B17] no-underline shadow-md transition-all hover:-translate-y-0.5 hover:bg-white"
-                            >
-                                <span>Explore Open Jobs</span>
-                                <ArrowUpRight size={17} />
-                            </Link>
-                        ) : (
-                            <Link
-                                to="/jobs/new"
-                                className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[#FFFCF6] px-6 text-sm font-semibold text-[#211B17] no-underline shadow-md transition-all hover:-translate-y-0.5 hover:bg-white"
-                            >
-                                <Plus size={17} />
-                                <span>Post a Job</span>
-                            </Link>
-                        )}
-                    </div>
-                </div>
-            </section>
+                                    <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end">
+                                        {/* Profile picture */}
+                                        <div className="h-24 w-24 shrink-0 overflow-hidden rounded-full border-4 border-[#F5EFE7] bg-[#365344] shadow-xl sm:h-28 sm:w-28">
+                                            {artisanProfile?.profilePhoto?.url ? (
+                                                <img
+                                                    src={artisanProfile.profilePhoto.url}
+                                                    alt="Your profile"
+                                                    className="h-full w-full object-cover"
+                                                />
+                                            ) : (
+                                                <div className="flex h-full w-full items-center justify-center text-2xl font-semibold text-white">
+                                                    {(user?.fullName || "Artisan")
+                                                        .split(/\s+/)
+                                                        .filter(Boolean)
+                                                        .slice(0, 2)
+                                                        .map((part) => part[0]?.toUpperCase())
+                                                        .join("")}
+                                                </div>
+                                            )}
+                                        </div>
 
-            {/* Error Alert */}
+                                        <div className="min-w-0 pb-1">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <h1 className="break-words font-display text-3xl font-semibold tracking-tight text-[#FFF7E9] sm:text-4xl lg:text-5xl">
+                                                    {user?.fullName || "Your Artisan Profile"}
+                                                </h1>
+
+                                                {verification.status === "approved" && (
+                                                    <CircleCheck
+                                                        size={23}
+                                                        strokeWidth={2.5}
+                                                        className="shrink-0 text-[#1877F2]"
+                                                        aria-label="Identity verified"
+                                                        title="Identity verified"
+                                                    />
+                                                )}
+                                            </div>
+
+                                            <p className="mt-2 text-sm font-medium text-[#F5EFE7]/80">
+                                                {(artisanProfile?.skills || []).slice(0, 2).join(" & ") ||
+                                                    "Professional Artisan"}
+                                            </p>
+
+                                            <div className="mt-3 flex flex-wrap items-center gap-2">
+                                                {artisanProfile?.tier && (
+                                                    <span className="rounded-full border border-[#D6B47A]/40 bg-[#D6B47A]/15 px-3 py-1.5 text-xs font-semibold text-[#F1D7A8]">
+                                                    {getTierLabel(artisanProfile.tier)}
+                                                </span>
+                                                )}
+
+                                                <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-white/90">
+                                                {artisanProfile?.totalJobsCompleted || 0} confirmed jobs
+                                            </span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <p className="max-w-xl text-sm leading-relaxed text-white/75">
+                                        Welcome back. Manage your professional profile,
+                                        discover opportunities and grow your business on Craftad.
+                                    </p>
+                                </div>
+
+                                <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => loadDashboard(true)}
+                                        disabled={jobsLoading || refreshing}
+                                        aria-label="Refresh workspace"
+                                        title="Refresh workspace"
+                                        className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition hover:bg-white/20 disabled:opacity-50"
+                                    >
+                                        <RefreshCw
+                                            size={17}
+                                            className={refreshing ? "animate-spin" : ""}
+                                        />
+                                    </button>
+
+                                    <Link
+                                        to="/jobs?view=all"
+                                        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#FFF7E9] px-6 text-sm font-semibold text-[#243D32] no-underline shadow-md transition hover:-translate-y-0.5 hover:bg-white"
+                                    >
+                                        Explore Open Jobs
+                                        <ArrowUpRight size={17} />
+                                    </Link>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                ) : (
+                    <section
+                        id="dashboard-overview"
+                        className="relative isolate overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#1D1815] via-[#2A201A] to-[#853C22] p-6 text-[#F5EFE7] shadow-raised sm:p-9 lg:p-10"
+                    >
+                        <div className="relative z-10 flex flex-col justify-between gap-7 sm:flex-row sm:items-center">
+                            <div className="max-w-2xl space-y-3.5">
+                                <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#F5EFE7]">
+                                    Customer workspace
+                                </div>
+
+                                <h1 className="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-5xl">
+                                    Welcome back, {user?.fullName?.split(" ")[0] || "there"}.
+                                </h1>
+
+                                <p className="max-w-xl text-sm leading-relaxed text-[#F5EFE7]/80 sm:text-base">
+                                    Post new jobs, compare artisan quotes, and monitor active milestones in one place.
+                                </p>
+                            </div>
+
+                            <div className="flex shrink-0 items-center gap-2.5">
+                                <button
+                                    type="button"
+                                    onClick={() => loadDashboard(true)}
+                                    disabled={jobsLoading || refreshing}
+                                    aria-label="Refresh workspace"
+                                    title="Refresh workspace"
+                                    className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition hover:bg-white/20 disabled:opacity-50"
+                                >
+                                    <RefreshCw
+                                        size={17}
+                                        className={refreshing ? "animate-spin" : ""}
+                                    />
+                                </button>
+
+                                <Link
+                                    to="/jobs/new"
+                                    className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[#FFFCF6] px-6 text-sm font-semibold text-[#211B17] no-underline shadow-md transition hover:-translate-y-0.5 hover:bg-white"
+                                >
+                                    <Plus size={17} />
+                                    Post a Job
+                                </Link>
+                            </div>
+                        </div>
+                    </section>
+                )}
+
+
+                {/* Error Alert */}
             {note && (
                 <div
                     role="alert"
@@ -1254,28 +1355,38 @@ export function Dashboard() {
                 </section>
             )}
 
-            {/* Priority #1: Recent / Available Jobs */}
-            <section className="space-y-5">
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                    <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-copper">
-                            Live Activity
-                        </p>
-                        <h2 className="mt-1 font-display text-2xl font-semibold text-ink sm:text-3xl">
-                            {isArtisan ? "Available Jobs" : "Recent Jobs"}
-                        </h2>
+                {/* Priority #1: Recent / Available Jobs */}
+                <details open className="group rounded-3xl border border-line bg-cream p-5 shadow-card sm:p-7">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+                        <div>
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-copper">
+                                Live Activity
+                            </p>
+                            <h2 className="mt-1 font-display text-2xl font-semibold text-ink sm:text-3xl">
+                                {isArtisan ? "Available Jobs" : "Recent Jobs"}
+                            </h2>
+                        </div>
+
+                        <span
+                            aria-hidden="true"
+                            className="shrink-0 text-lg text-muted transition-transform group-open:rotate-180"
+                        >
+            ⌄
+        </span>
+                    </summary>
+
+                    <div className="mt-3">
+                        <Link
+                            to="/jobs"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-4 py-2 text-xs font-semibold text-ink no-underline transition-colors hover:border-copper hover:text-copper"
+                        >
+                            <span>View all jobs</span>
+                            <ArrowRight size={14} />
+                        </Link>
                     </div>
 
-                    <Link
-                        to="/jobs"
-                        className="inline-flex items-center gap-1.5 rounded-full border border-line bg-cream px-4 py-2 text-xs font-semibold text-ink no-underline transition-colors hover:border-copper hover:text-copper"
-                    >
-                        <span>View all jobs</span>
-                        <ArrowRight size={14} />
-                    </Link>
-                </div>
-
-                <div className="grid gap-3.5">
+                    <div className="mt-5 space-y-5 border-t border-line pt-5">
+                        <div className="grid gap-3.5">
                     {jobsLoading ? (
                         Array.from({ length: 3 }).map((_, idx) => (
                             <div
@@ -1371,18 +1482,28 @@ export function Dashboard() {
                             </Link>
                         </div>
                     )}
+                        </div>
+                    </div>
+                </details>
                 </div>
-            </section>
 
-
-            {isArtisan && (
+{isArtisan && (
                 <div className="space-y-6">
                     <section
                         id="artisan-profile"
+                        hidden={
+                            activeDashboardSection !== "profile" &&
+                            activeDashboardSection !== "verification"
+                        }
                         className="rounded-3xl border border-line bg-cream p-6 shadow-card sm:p-8"
                     >
                         {/* Profile heading */}
-                        <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                        <details
+                            hidden={activeDashboardSection !== "profile"}
+                            open={!profileExists || isProfileEditing}
+                            className="group rounded-2xl border border-line bg-paper p-5 sm:p-6"
+                        >
+                            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                             <div>
                                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-copper">
                                     Professional profile
@@ -1407,8 +1528,15 @@ export function Dashboard() {
                         }`}
                     />
                                 {isPublic ? "Public profile" : "Private profile"}
+                                </span>
+
+                                <span
+                                    aria-hidden="true"
+                                    className="shrink-0 text-lg text-muted transition-transform group-open:rotate-180"
+                                >
+                    ⌄
                 </span>
-                        </div>
+                            </summary>
 
                         {/* Create or edit profile */}
                         {(!profileExists || isProfileEditing) && (
@@ -1471,9 +1599,9 @@ export function Dashboard() {
                                         <h3 className="text-sm font-semibold text-ink">
                                             Service coverage
                                         </h3>
-                                        <p className="mt-1 text-xs text-muted">
-                                            Add the towns or neighbourhoods where you accept jobs.
-                                            Set a separate travel radius for each location.
+                                        <p className="mt-1 text-xs leading-relaxed text-muted">
+                                            Add the places where customers can hire you. Set a travel radius
+                                            for each area. Listing an area does not make it your home location.
                                         </p>
                                     </div>
 
@@ -1481,11 +1609,14 @@ export function Dashboard() {
                                         {serviceLocations.map((location, index) => (
                                             <div
                                                 key={index}
-                                                className="rounded-2xl border border-line bg-paper p-4"
+                                                className="rounded-xl border border-line bg-white p-4 shadow-sm transition hover:border-copper/50"
                                             >
                                                 <div className="mb-3 flex items-center justify-between gap-3">
-                                                    <p className="text-xs font-semibold text-ink">
-                                                        Service location {index + 1}
+                                                    <p className="inline-flex items-center gap-2 text-xs font-semibold text-[#284536]">
+    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E8EFE9] text-[11px] text-[#315A43]">
+        {index + 1}
+    </span>
+                                                        Service area
                                                     </p>
 
                                                     <button
@@ -1694,36 +1825,57 @@ export function Dashboard() {
                                             </p>
                                         )}
 
-                                        <div className="space-y-2">
-                                            <p className="text-sm font-semibold text-ink">
-                                                Service coverage
-                                            </p>
 
-                                            <div className="flex flex-wrap gap-2">
+                                        <div className="rounded-2xl border border-line bg-cream p-4">
+                                            <div className="flex items-center justify-between gap-3">
+                                                <div>
+                                                    <h3 className="text-sm font-semibold text-[#284536]">
+                                                        Areas you serve
+                                                    </h3>
+                                                    <p className="mt-1 text-xs leading-relaxed text-muted">
+                                                        Your listed service locations and travel coverage.
+                                                    </p>
+                                                </div>
+
+                                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8EFE9]">
+                                                    <MapPin size={17} className="text-[#315A43]" />
+                                                </div>
+                                            </div>
+
+                                            <div className="mt-4 grid gap-2 sm:grid-cols-2">
                                                 {getProfileServiceLocations(artisanProfile)
                                                     .filter((location) => location.area.trim())
                                                     .map((location, index) => (
-                                                        <span
+                                                        <div
                                                             key={`${location.area}-${index}`}
-                                                            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-xs text-muted"
+                                                            className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-line bg-white p-3"
                                                         >
-                                                            <span className="font-semibold text-ink">
-                                                                {location.area}
-                                                            </span>
-                                                            <span>·</span>
-                                                            {location.radiusKm} km radius
-                                                        </span>
-                                                    ))}
+                                                            <div className="flex min-w-0 items-center gap-2">
+                                                                <MapPin
+                                                                    size={14}
+                                                                    className="shrink-0 text-copper"
+                                                                />
+                                                                <span className="break-words text-sm font-semibold text-[#284536]">
+                            {location.area}
+                        </span>
+                                                            </div>
 
-                                                {!getProfileServiceLocations(artisanProfile).some(
-                                                    (location) => location.area.trim()
-                                                ) && (
-                                                    <span className="text-sm text-muted">
-                                                        Not specified
-                                                    </span>
-                                                )}
+                                                            <span className="shrink-0 rounded-full bg-[#E8EFE9] px-2.5 py-1 text-[11px] font-semibold text-[#315A43]">
+                        {location.radiusKm} km
+                    </span>
+                                                        </div>
+                                                    ))}
                                             </div>
+
+                                            {!getProfileServiceLocations(artisanProfile).some(
+                                                (location) => location.area.trim()
+                                            ) && (
+                                                <p className="mt-3 rounded-xl border border-dashed border-line bg-white p-4 text-sm text-muted">
+                                                    You haven't added any service locations yet.
+                                                </p>
+                                            )}
                                         </div>
+
                                     </div>
                                 </div>
 
@@ -1897,14 +2049,16 @@ export function Dashboard() {
                                 )}
                             </div>
                         )}
+            </details>
 
                         {/* Identity verification stays outside the edit form */}
                         {profileExists && (
-                            <div
+                            <details
                                 id="artisan-verification"
-                                className="space-y-4 rounded-2xl border border-line bg-paper p-5 sm:p-6"
+                                hidden={activeDashboardSection !== "verification"}
+                                className="group rounded-2xl border border-line bg-paper p-5 sm:p-6"
                             >
-                                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                                     <div>
                                         <div className="flex items-center gap-2">
                                             <UserCheck size={19} className="text-copper" />
@@ -1931,8 +2085,15 @@ export function Dashboard() {
                                     >
                             {verification.status === "approved" && <BadgeCheck size={15} />}
                                         {String(verification.status || "not_submitted").replaceAll("_", " ")}
-                        </span>
-                                </div>
+                       </span>
+
+                                    <span
+                                        aria-hidden="true"
+                                        className="shrink-0 text-lg text-muted transition-transform group-open:rotate-180"
+                                    >
+    ⌄
+</span>
+                                </summary>
 
                                 {verification.documentType && (
                                     <p className="text-xs text-muted">
@@ -2093,12 +2254,15 @@ export function Dashboard() {
                                         {verificationNote.text}
                                     </p>
                                 )}
-                            </div>
+                            </details>
                         )}
 
                         {/* Profile visibility controls */}
                         {profileExists && (
-                            <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
+                            <div
+                                hidden={activeDashboardSection !== "profile"}
+                                className="flex flex-wrap items-center gap-3 border-t border-line pt-5"
+                            >
                                 <button
                                     type="button"
                                     onClick={handleVisibilityToggle}
@@ -2140,7 +2304,35 @@ export function Dashboard() {
                     </section>
 
                     {/* Portfolio remains separate from the profile photo and identity documents */}
-                    <ArtisanPortfolioManager token={token} profileExists={profileExists} />
+                    <details
+                        hidden={activeDashboardSection !== "portfolio"}
+                        className="group rounded-2xl border border-line bg-paper p-5 sm:p-6"
+                    >
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+                            <div>
+                                <h3 className="text-sm font-semibold text-ink">
+                                    Portfolio Manager
+                                </h3>
+                                <p className="mt-1 text-xs text-muted">
+                                    Manage the work and images displayed in your portfolio.
+                                </p>
+                            </div>
+
+                            <span
+                                aria-hidden="true"
+                                className="shrink-0 text-lg text-muted transition-transform group-open:rotate-180"
+                            >
+            ⌄
+        </span>
+                        </summary>
+
+                        <div className="mt-5 border-t border-line pt-5">
+                            <ArtisanPortfolioManager
+                                token={token}
+                                profileExists={profileExists}
+                            />
+                        </div>
+                    </details>
                 </div>
             )}
 
