@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, BadgeCheck, BriefcaseBusiness, MapPin, Search, Star } from "lucide-react";
 import { craftad } from "../api";
+import { ProfessionalTierBadge } from "./ProfessionalTierBadge";
 
 
 function initials(name = "Craftad artisan") {
@@ -31,17 +32,6 @@ function ArtisanAvatar({ name, photoUrl }) {
             )}
         </div>
     );
-}
-
-function getTierLabel(tier) {
-    const tierLabels = {
-        starter: "Rising Artisan",
-        developing_professional: "Developing Professional",
-        professional: "Expert Artisan",
-        elite: "Elite Artisan",
-    };
-
-    return tierLabels[tier] || "Rising Artisan";
 }
 
 function PortfolioImage({ src, alt, className = "" }) {
@@ -116,12 +106,7 @@ function ArtisanCard({ artisan }) {
 
 
                 <div className="mt-2 flex flex-wrap gap-1.5">
-        <span
-            title="Reputation level based on completed jobs and customer reviews"
-            className="inline-flex items-center rounded-full border border-copper/25 bg-copper/10 px-2.5 py-1 text-[10px] font-semibold text-copper"
-        >
-            {getTierLabel(artisan.tier)}
-        </span>
+                    <ProfessionalTierBadge tier={artisan.tier} />
 
                     {artisan.isIdentityVerified && (
                         <span

@@ -8,6 +8,7 @@ import {
     UserCheck,
     XCircle,
 } from "lucide-react";
+import { ProfessionalTierBadge } from "../ProfessionalTierBadge";
 
 function formatMoney(amount) {
     return `₦${(Number(amount) || 0).toLocaleString("en-NG")}`;
@@ -26,17 +27,6 @@ function getAppBadgeStyle(status) {
         default:
             return "bg-subtle text-muted border-line";
     }
-}
-
-function getTierLabel(tier) {
-    const tierLabels = {
-        starter: "Rising Artisan",
-        developing_professional: "Developing Professional",
-        professional: "Expert Artisan",
-        elite: "Elite Artisan",
-    };
-
-    return tierLabels[tier] || "Rising Artisan";
 }
 
 export function CustomerApplicationsPanel({
@@ -148,10 +138,7 @@ export function CustomerApplicationsPanel({
                                                 return (
                                                     <div className="mt-2 space-y-2">
                                                         <div className="flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center rounded-full border border-copper/25 bg-copper/10 px-2.5 py-1 text-[10px] font-semibold text-copper">
-                    {getTierLabel(reputation?.tier)}
-                </span>
-
+                                                            <ProfessionalTierBadge tier={reputation?.tier} />
                                                             {reputation?.isIdentityVerified && (
                                                                 <span
                                                                     title="Identity verified by Craftad"

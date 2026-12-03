@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, CircleCheck, BadgeCheck, BriefcaseBusiness, MapPin, Star, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { craftad } from "../api";
 import { useSession } from "../session";
+import { ProfessionalTierBadge } from "../components/ProfessionalTierBadge";
 
 function formatDate(value) {
     if (!value) return "";
@@ -46,16 +47,6 @@ function ArtisanAvatar({ name, photoUrl, onPhotoClick }) {
     );
 }
 
-function getTierLabel(tier) {
-    const tierLabels = {
-        starter: "Rising Artisan",
-        developing_professional: "Developing Professional",
-        professional: "Expert Artisan",
-        elite: "Elite Artisan",
-    };
-
-    return tierLabels[tier] || "Rising Artisan";
-}
 function getPublicServiceLocations(artisan) {
     if (
         Array.isArray(artisan?.serviceLocations) &&
@@ -362,9 +353,10 @@ export function ArtisanProfilePage() {
                                 </div>
 
                                 <div className="flex flex-wrap gap-2 pb-1">
-                <span className="inline-flex items-center rounded-full bg-[#F8EAD5] px-3 py-2 text-xs font-semibold text-[#80531E]">
-                    {getTierLabel(artisan.tier)}
-                </span>
+                                    <ProfessionalTierBadge
+                                        tier={artisan.tier}
+                                        size="md"
+                                    />
                                 </div>
                             </div>
 

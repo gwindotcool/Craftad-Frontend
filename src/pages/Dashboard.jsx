@@ -30,6 +30,7 @@ import { ArtisanDiscovery } from "../components/ArtisanDiscovery";
 import { ArtisanPortfolioManager } from "../components/ArtisanPortfolioManager";
 import { ArtisanVerifiedWork } from "../components/ArtisanVerifiedWork";
 import { CustomerWorkApprovals } from "../components/CustomerWorkApprovals";
+import { ProfessionalTierBadge } from "../components/ProfessionalTierBadge";
 
 const ACTIVE_JOB_STATUSES = ["open", "assigned", "in_progress"];
 const COMPLETED_JOB_STATUSES = ["completed", "customer_confirmed"];
@@ -140,16 +141,6 @@ function getStatusBadgeStyle(status) {
         default:
             return "bg-copper/12 text-copper";
     }
-}
-function getTierLabel(tier) {
-    const tierLabels = {
-        starter: "Rising Artisan",
-        developing_professional: "Developing Professional",
-        professional: "Expert Artisan",
-        elite: "Elite Artisan",
-    };
-
-    return tierLabels[tier] || "Rising Artisan";
 }
 function getCurrentCoordinates() {
     return new Promise((resolve, reject) => {
@@ -1112,9 +1103,11 @@ export function Dashboard() {
 
                                             <div className="mt-3 flex flex-wrap items-center gap-2">
                                                 {artisanProfile?.tier && (
-                                                    <span className="rounded-full border border-[#D6B47A]/40 bg-[#D6B47A]/15 px-3 py-1.5 text-xs font-semibold text-[#F1D7A8]">
-                                                    {getTierLabel(artisanProfile.tier)}
-                                                </span>
+                                                    <ProfessionalTierBadge
+                                                        tier={artisanProfile.tier}
+                                                        variant="dark"
+                                                        size="md"
+                                                    />
                                                 )}
 
                                                 <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-white/90">
