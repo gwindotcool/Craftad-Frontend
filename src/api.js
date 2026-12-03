@@ -116,10 +116,25 @@ export const craftad = {
     artisanPortfolio: (token) => request("/api/artisans/me/portfolio", {}, token),
     uploadArtisanPortfolio: (token, formData) => request("/api/artisans/me/portfolio", { method: "POST", body: formData }, token),
     deleteArtisanPortfolio: (token, mediaId) => request(`/api/artisans/me/portfolio/${encodeURIComponent(mediaId)}`, { method: "DELETE" }, token),
+    // Artisan Verified Work
+    myWorkShowcases: (token, page = 1, limit = 10) => request(`/api/work-showcases/mine?page=${page}&limit=${limit}`, {}, token),
+    createWorkShowcase: (token, formData) => request("/api/work-showcases", { method: "POST", body: formData }, token),
+    updateWorkShowcase: (token, showcaseId, formData) => request(`/api/work-showcases/${encodeURIComponent(showcaseId)}`, { method: "PATCH", body: formData }, token),
+    requestWorkShowcaseConsent: (token, showcaseId) => request(`/api/work-showcases/${encodeURIComponent(showcaseId)}/request-consent`, { method: "POST" }, token),
     uploadArtisanProfilePhoto: (token, formData) => request("/api/artisans/me/profile-photo", {method: "POST", body: formData}, token),
     deleteArtisanProfilePhoto: (token) => request("/api/artisans/me/profile-photo", {method: "DELETE"}, token),
     uploadArtisanCoverPhoto: (token, formData) => request("/api/artisans/me/cover-photo", { method: "POST",  body: formData, }, token),
     deleteArtisanCoverPhoto: (token) => request("/api/artisans/me/cover-photo", {method: "DELETE",}, token),
+    // Customer Verified Work Consent
+    customerWorkConsentRequests: (token, page = 1, limit = 10) => request(`/api/work-showcases/customer/consent-requests?page=${page}&limit=${limit}`, {}, token),
+    customerWorkConsentPreview: (token, showcaseId) => request(`/api/work-showcases/${encodeURIComponent(showcaseId)}/consent-preview`, {}, token),
+    respondToWorkShowcaseConsent: (token, showcaseId, decision, reason = "") => request(`/api/work-showcases/${encodeURIComponent(showcaseId)}/consent`,
+            {
+                method: "POST",
+                body: JSON.stringify({ decision, reason })
+            },
+            token
+        ),
     releaseEscrow: (token, id) => request(`/api/escrow/${id}/release`, { method: "PATCH" }, token),
     disputeEscrow: (token, id, reason) => request(`/api/escrow/${id}/dispute`, { method: "PATCH", body: JSON.stringify({ reason }) }, token),
     resolveEscrow: (token, id, body) => request(`/api/escrow/${id}/resolve`, { method: "PATCH", body: JSON.stringify(body) }, token),

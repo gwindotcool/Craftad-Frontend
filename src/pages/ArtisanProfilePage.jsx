@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, CircleCheck, BadgeCheck, BriefcaseBusiness, MapPin, Star } from "lucide-react";
+import { ArrowLeft, CircleCheck, BadgeCheck, BriefcaseBusiness, MapPin, Star, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { craftad } from "../api";
 import { useSession } from "../session";
 
@@ -20,18 +20,25 @@ function initials(name = "Craftad artisan") {
         .join("");
 }
 
-function ArtisanAvatar({ name, photoUrl }) {
+function ArtisanAvatar({ name, photoUrl, onPhotoClick }) {
     const [failed, setFailed] = useState(false);
 
     return (
         <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white/30 bg-white/10 text-2xl font-semibold text-white shadow-lg sm:h-28 sm:w-28">
             {photoUrl && !failed ? (
-                <img
-                    src={photoUrl}
-                    alt={`${name}'s profile`}
-                    onError={() => setFailed(true)}
-                    className="h-full w-full object-cover"
-                />
+                <button
+                    type="button"
+                    onClick={onPhotoClick}
+                    aria-label={`Enlarge ${name}'s profile photo`}
+                    className="h-full w-full cursor-zoom-in"
+                >
+                    <img
+                        src={photoUrl}
+                        alt={`${name}'s profile`}
+                        onError={() => setFailed(true)}
+                        className="h-full w-full object-cover"
+                    />
+                </button>
             ) : (
                 initials(name)
             )}
@@ -111,6 +118,23 @@ export function ArtisanProfilePage() {
     const [showcaseError, setShowcaseError] = useState("");
     const [showcaseRetry, setShowcaseRetry] = useState(0);
     const [activeTab, setActiveTab] = useState("about");
+    const [activeImageViewer, setActiveImageViewer] = useState(null);
+
+    const activeImage =
+        activeImageViewer?.images?.[activeImageViewer.index] || null;
+
+    const changeViewerImage = (direction) => {
+        setActiveImageViewer((current) => {
+            if (!current?.images?.length) return current;
+
+            const total = current.images.length;
+
+            return {
+                ...current,
+                index: (current.index + direction + total) % total,
+            };
+        });
+    };
 
     useEffect(() => {
         let active = true;
@@ -193,7 +217,33 @@ export function ArtisanProfilePage() {
             active = false;
         };
     }, [artisanId, showcasePage, showcaseRetry]);
+    useEffect(() => {
+        if (!activeImageViewer) return;
 
+        const handleKeyDown = (event) => {
+            if (event.key === "Escape") {
+                setActiveImageViewer(null);
+            }
+
+            if (event.key === "ArrowRight") {
+                changeViewerImage(1);
+            }
+
+            if (event.key === "ArrowLeft") {
+                changeViewerImage(-1);
+            }
+        };
+
+        const previousOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+
+        window.addEventListener("keydown", handleKeyDown);
+
+        return () => {
+            window.removeEventListener("keydown", handleKeyDown);
+            document.body.style.overflow = previousOverflow;
+        };
+    }, [activeImageViewer]);
     if (loading) {
         return <main className="mx-auto min-h-screen max-w-5xl px-4 py-16 sm:px-6"><div className="h-72 animate-pulse rounded-3xl border border-line bg-cream" /></main>;
     }
@@ -226,6 +276,7 @@ export function ArtisanProfilePage() {
         );
     }
 
+
     return (
         <main className="min-h-screen bg-paper px-4 py-8 text-ink sm:px-6 lg:px-8">
             <div className="mx-auto max-w-5xl space-y-6">
@@ -255,6 +306,17 @@ export function ArtisanProfilePage() {
                                         <ArtisanAvatar
                                             name={artisan.displayName}
                                             photoUrl={artisan.profilePhoto?.url}
+                                            onPhotoClick={() =>
+                                                setActiveImageViewer({
+                                                    images: [
+                                                        {
+                                                            url: artisan.profilePhoto.url,
+                                                            alt: `${artisan.displayName}'s profile photo`,
+                                                        },
+                                                    ],
+                                                    index: 0,
+                                                })
+                                            }
                                         />
                                     </div>
 
@@ -390,14 +452,43 @@ export function ArtisanProfilePage() {
                                                 className="group overflow-hidden rounded-2xl border border-line bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-card"
                                             >
                                                 <div className="overflow-hidden bg-subtle">
-                                                    <PortfolioImage
-                                                        src={media.url}
-                                                        alt={
-                                                            media.caption ||
-                                                            `${artisan.displayName}'s portfolio work`
-                                                        }
-                                                        className="aspect-[4/3] w-full object-cover transition duration-500 group-hover:scale-105"
-                                                    />
+                                                    <button
+                                                        type="button"
+                                                        disabled={!media.url}
+                                                        onClick={() => {
+                                                            const images = artisan.portfolio
+                                                                .filter((item) => item.url)
+                                                                .map((item, imageIndex) => ({
+                                                                    id: item.id,
+                                                                    url: item.url,
+                                                                    alt:
+                                                                        item.caption ||
+                                                                        `${artisan.displayName}'s portfolio image ${imageIndex + 1}`,
+                                                                }));
+
+                                                            const selectedIndex = images.findIndex(
+                                                                (item) => item.id === media.id
+                                                            );
+
+                                                            if (selectedIndex !== -1) {
+                                                                setActiveImageViewer({
+                                                                    images,
+                                                                    index: selectedIndex,
+                                                                });
+                                                            }
+                                                        }}
+                                                        aria-label={`Enlarge ${media.caption || `portfolio image ${index + 1}`}`}
+                                                        className="block w-full cursor-zoom-in disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-copper"
+                                                    >
+                                                        <PortfolioImage
+                                                            src={media.url}
+                                                            alt={
+                                                                media.caption ||
+                                                                `${artisan.displayName}'s portfolio work`
+                                                            }
+                                                            className="aspect-[4/3] w-full object-cover transition duration-500 group-hover:scale-105"
+                                                        />
+                                                    </button>
                                                 </div>
 
                                                 <figcaption className="p-4">
@@ -475,13 +566,43 @@ export function ArtisanProfilePage() {
                                                 >
                                                     {showcase.images?.length > 0 && (
                                                         <div className="grid grid-cols-2 gap-1 overflow-hidden bg-subtle">
-                                                            {showcase.images.slice(0, 4).map((image, index) => (
-                                                                <PortfolioImage
+                                                            {showcase.images.map((image, index) => (
+                                                                <button
                                                                     key={`${showcase.id}-${index}`}
-                                                                    src={image.url}
-                                                                    alt={`Verified project image ${index + 1}`}
-                                                                    className="aspect-[4/3] w-full object-cover"
-                                                                />
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        const images = showcase.images
+                                                                            .map((item, originalIndex) => ({
+                                                                                item,
+                                                                                originalIndex,
+                                                                            }))
+                                                                            .filter(({ item }) => item.url)
+                                                                            .map(({ item, originalIndex }) => ({
+                                                                                url: item.url,
+                                                                                alt: `Verified project image ${originalIndex + 1}`,
+                                                                                originalIndex,
+                                                                            }));
+
+                                                                        const selectedIndex = images.findIndex(
+                                                                            (item) => item.originalIndex === index
+                                                                        );
+
+                                                                        if (selectedIndex !== -1) {
+                                                                            setActiveImageViewer({
+                                                                                images,
+                                                                                index: selectedIndex,
+                                                                            });
+                                                                        }
+                                                                    }}
+                                                                    aria-label={`Enlarge verified work image ${index + 1}`}
+                                                                    className="group/image block w-full cursor-zoom-in overflow-hidden bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-copper"
+                                                                >
+                                                                    <PortfolioImage
+                                                                        src={image.url}
+                                                                        alt={`Verified project image ${index + 1}`}
+                                                                        className="aspect-[4/3] w-full object-cover transition duration-300 group-hover/image:scale-105"
+                                                                    />
+                                                                </button>
                                                             ))}
                                                         </div>
                                                     )}
@@ -697,6 +818,68 @@ export function ArtisanProfilePage() {
                     </div>
                 </section>
             </div>
-        </main>
+            {activeImageViewer && activeImage && (
+                <div
+                    className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 p-3 sm:p-6"
+                    onClick={() => setActiveImageViewer(null)}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Image viewer"
+                >
+                    <button
+                        type="button"
+                        onClick={() => setActiveImageViewer(null)}
+                        aria-label="Close image viewer"
+                        className="absolute right-4 top-4 z-20 rounded-full bg-white/10 p-3 text-white transition hover:bg-white/20"
+                    >
+                        <X size={24} />
+                    </button>
+
+                    {activeImageViewer.images.length > 1 && (
+                        <button
+                            type="button"
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                changeViewerImage(-1);
+                            }}
+                            aria-label="Previous image"
+                            className="absolute left-2 z-20 rounded-full bg-white/10 p-3 text-white transition hover:bg-white/20 sm:left-6"
+                        >
+                            <ChevronLeft size={28} />
+                        </button>
+                    )}
+
+                    <div
+                        className="flex h-full w-full flex-col items-center justify-center gap-4"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <img
+                            src={activeImage.url}
+                            alt={activeImage.alt}
+                            className="max-h-[82vh] max-w-full rounded-lg object-contain"
+                        />
+
+                        {activeImageViewer.images.length > 1 && (
+                            <p className="text-sm text-white/80">
+                                Image {activeImageViewer.index + 1} of {activeImageViewer.images.length}
+                            </p>
+                        )}
+                    </div>
+
+                    {activeImageViewer.images.length > 1 && (
+                        <button
+                            type="button"
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                changeViewerImage(1);
+                            }}
+                            aria-label="Next image"
+                            className="absolute right-2 z-20 rounded-full bg-white/10 p-3 text-white transition hover:bg-white/20 sm:right-6"
+                        >
+                            <ChevronRight size={28} />
+                        </button>
+                    )}
+                </div>
+            )}        </main>
     );
 }

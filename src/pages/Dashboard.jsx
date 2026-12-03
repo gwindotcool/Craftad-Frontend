@@ -28,6 +28,8 @@ import { craftad, listOf } from "../api";
 import { useSession } from "../session";
 import { ArtisanDiscovery } from "../components/ArtisanDiscovery";
 import { ArtisanPortfolioManager } from "../components/ArtisanPortfolioManager";
+import { ArtisanVerifiedWork } from "../components/ArtisanVerifiedWork";
+import { CustomerWorkApprovals } from "../components/CustomerWorkApprovals";
 
 const ACTIVE_JOB_STATUSES = ["open", "assigned", "in_progress"];
 const COMPLETED_JOB_STATUSES = ["completed", "customer_confirmed"];
@@ -933,10 +935,12 @@ export function Dashboard() {
                             </h2>
                         </div>
 
+
                         <nav
                             aria-label="Artisan dashboard navigation"
                             className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible"
                         >
+                            {/* Primary navigation */}
                             <button
                                 type="button"
                                 onClick={() => setActiveDashboardSection("overview")}
@@ -948,7 +952,7 @@ export function Dashboard() {
                                 }`}
                             >
                                 <LayoutDashboard size={18} />
-                                Dashboard
+                                Dashboard Overview
                             </button>
 
                             <button
@@ -964,51 +968,7 @@ export function Dashboard() {
                                 <UserRound size={18} />
                                 My Profile
                             </button>
-                            <Link
-                                to="/jobs"
-                                className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
-                            >
-                                <BriefcaseBusiness size={18} />
-                                Jobs
-                            </Link>
 
-                            <Link
-                                to="/chat"
-                                className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
-                            >
-                                <MessageCircle size={18} />
-                                Messages
-                            </Link>
-
-                            <Link
-                                to="/wallet"
-                                className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
-                            >
-                                <Wallet size={18} />
-                                Wallet
-                            </Link>
-
-                            <Link
-                                to="/notifications"
-                                className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
-                            >
-                                <Bell size={18} />
-                                Notifications
-                            </Link>
-
-                            <button
-                                type="button"
-                                onClick={() => setActiveDashboardSection("verification")}
-                                aria-current={activeDashboardSection === "verification" ? "page" : undefined}
-                                className={`inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ${
-                                    activeDashboardSection === "verification"
-                                        ? "bg-subtle font-semibold text-ink"
-                                        : "font-medium text-muted hover:bg-subtle hover:text-ink"
-                                }`}
-                            >
-                                <ShieldCheck size={18} />
-                                Verification
-                            </button>
                             <button
                                 type="button"
                                 onClick={() => setActiveDashboardSection("portfolio")}
@@ -1020,9 +980,59 @@ export function Dashboard() {
                                 }`}
                             >
                                 <BriefcaseBusiness size={18} />
-                                Portfolio
+                                My Portfolio
                             </button>
+
+                            <button
+                                type="button"
+                                onClick={() => setActiveDashboardSection("verified-work")}
+                                aria-current={activeDashboardSection === "verified-work" ? "page" : undefined}
+                                className={`inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ${
+                                    activeDashboardSection === "verified-work"
+                                        ? "bg-subtle font-semibold text-ink"
+                                        : "font-medium text-muted hover:bg-subtle hover:text-ink"
+                                }`}
+                            >
+                                <ShieldCheck size={18} />
+                                Verified Work
+                            </button>
+
+                            <Link
+                                to="/jobs"
+                                className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
+                            >
+                                <BriefcaseBusiness size={18} />
+                                My Jobs
+                            </Link>
+
+                            {/* Secondary navigation */}
+                            <div className="flex shrink-0 gap-2 lg:mt-3 lg:flex-col lg:border-t lg:border-line lg:pt-3">
+                                <Link
+                                    to="/chat"
+                                    className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
+                                >
+                                    <MessageCircle size={18} />
+                                    Messages
+                                </Link>
+
+                                <Link
+                                    to="/wallet"
+                                    className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
+                                >
+                                    <Wallet size={18} />
+                                    Wallet
+                                </Link>
+
+                                <Link
+                                    to="/notifications"
+                                    className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
+                                >
+                                    <Bell size={18} />
+                                    Notifications
+                                </Link>
+                            </div>
                         </nav>
+
                     </div>
                 </aside>
             )}
@@ -1345,6 +1355,9 @@ export function Dashboard() {
                     <ArrowRight size={14} />
                 </Link>
             </section>
+                    {!isArtisan && (
+                        <CustomerWorkApprovals token={token} />
+                    )}
 
             {!isArtisan && (
                 <section
@@ -1491,10 +1504,7 @@ export function Dashboard() {
                 <div className="space-y-6">
                     <section
                         id="artisan-profile"
-                        hidden={
-                            activeDashboardSection !== "profile" &&
-                            activeDashboardSection !== "verification"
-                        }
+                        hidden={activeDashboardSection !== "profile"}
                         className="rounded-3xl border border-line bg-cream p-6 shadow-card sm:p-8"
                     >
                         {/* Profile heading */}
@@ -2055,7 +2065,7 @@ export function Dashboard() {
                         {profileExists && (
                             <details
                                 id="artisan-verification"
-                                hidden={activeDashboardSection !== "verification"}
+                                hidden={activeDashboardSection !== "profile"}
                                 className="group rounded-2xl border border-line bg-paper p-5 sm:p-6"
                             >
                                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
@@ -2335,8 +2345,12 @@ export function Dashboard() {
                     </details>
                 </div>
             )}
-
+                <ArtisanVerifiedWork
+                    token={token}
+                    active={activeDashboardSection === "verified-work"}
+                />
             </main>
+
         </div>
     );
 }
