@@ -200,7 +200,10 @@ export function FloatingNegotiationChat({
 
             try {
                 const [messageResponse, offerResponse] = await Promise.all([
-                    craftad.conversationMessages(token, conversationId),
+                    craftad.conversationMessages(token, conversationId).then((response) => {
+                        window.dispatchEvent(new Event("craftad:chat-unread-updated"));
+                        return response;
+                    }),
                     craftad.priceOffers(token, applicationId),
                 ]);
 
@@ -248,14 +251,16 @@ export function FloatingNegotiationChat({
                 setConversation(foundConversation);
 
                 const [messageResponse, offerResponse] = await Promise.all([
-                    craftad.conversationMessages(token, foundConversation._id),
+                    craftad.conversationMessages(token, foundConversation._id).then((response) => {
+                        window.dispatchEvent(new Event("craftad:chat-unread-updated"));
+                        return response;
+                    }),
                     craftad.priceOffers(token, applicationId),
                 ]);
 
                 if (cancelled) return;
 
                 setMessages(listOf(messageResponse, ["messages"]));
-                window.dispatchEvent(new Event("craftad:chat-unread-updated"));
                 setOffers(listOf(offerResponse, ["data", "offers"]));
             } catch (err) {
                 if (!cancelled) {
