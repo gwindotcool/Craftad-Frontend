@@ -205,6 +205,7 @@ export function FloatingNegotiationChat({
                 ]);
 
                 setMessages(listOf(messageResponse, ["messages"]));
+                window.dispatchEvent(new Event("craftad:chat-unread-updated"));
                 setOffers(listOf(offerResponse, ["data", "offers"]));
                 setError("");
             } catch (err) {
@@ -254,6 +255,7 @@ export function FloatingNegotiationChat({
                 if (cancelled) return;
 
                 setMessages(listOf(messageResponse, ["messages"]));
+                window.dispatchEvent(new Event("craftad:chat-unread-updated"));
                 setOffers(listOf(offerResponse, ["data", "offers"]));
             } catch (err) {
                 if (!cancelled) {

@@ -16,6 +16,7 @@ import { SiteMark } from "./SiteMark";
 import { useTheme } from "../theme";
 import { ChatLauncher } from "./ChatLauncher";
 import { craftad } from "../api";
+import { useSocket } from "../socket";
 
 const NAV_LINKS = [
     { to: "/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -29,6 +30,7 @@ export function AppShell({ children }) {
     const location = useLocation();
     const { user, token, signOut } = useSession();
     const { darkMode, toggleTheme } = useTheme();
+    const socket = useSocket();
 
     const [unreadCount, setUnreadCount] = useState(0);
     const [notificationUnreadCount, setNotificationUnreadCount] = useState(0);
@@ -49,23 +51,42 @@ export function AppShell({ children }) {
                 const response = await craftad.unreadCount(token);
 
                 if (active) {
-                    setUnreadCount(Number(response.unreadCount) || 0);
+                    setUnreadCount(Math.max(0, Number(response?.unreadCount) || 0));
                 }
             } catch {
                 // Keep previous count if temporary request fails.
             }
         };
 
+        const handleChatUpdated = () => {
+            fetchUnreadCount();
+        };
+
         fetchUnreadCount();
 
         const intervalId = window.setInterval(fetchUnreadCount, 30000);
 
+        window.addEventListener(
+            "craftad:chat-unread-updated",
+            handleChatUpdated
+        );
+
+        socket?.on("unread_message_alert", handleChatUpdated);
+        socket?.on("messages_read", handleChatUpdated);
+
         return () => {
             active = false;
             window.clearInterval(intervalId);
-        };
-    }, [token, location.pathname]);
 
+            window.removeEventListener(
+                "craftad:chat-unread-updated",
+                handleChatUpdated
+            );
+
+            socket?.off("unread_message_alert", handleChatUpdated);
+            socket?.off("messages_read", handleChatUpdated);
+        };
+    }, [token, location.pathname, socket]);
     // Notification unread count
     useEffect(() => {
         if (!token) {
@@ -312,6 +333,33 @@ export function AppShell({ children }) {
                                 {to !== "/notifications" && <span>{label}</span>}
                             </NavLink>
                         ))}
+                        <Link
+                            to="/chat"
+                            aria-label={
+                                unreadCount > 0
+                                    ? `Messages, ${unreadCount} unread`
+                                    : "Messages"
+                            }
+                            className={`relative flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[11px] font-medium no-underline transition-colors ${
+                                location.pathname.startsWith("/chat")
+                                    ? "font-semibold text-copper"
+                                    : "text-muted hover:text-ink"
+                            }`}
+                        >
+    <span className="relative">
+        <Mail size={18} />
+
+        {unreadCount > 0 && (
+            <span
+                className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] font-bold leading-none text-white"
+            >
+                {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+        )}
+    </span>
+
+                            <span>Messages</span>
+                        </Link>
                     </div>
                 </nav>
             )}
