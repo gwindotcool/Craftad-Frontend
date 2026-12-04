@@ -205,7 +205,7 @@ function getProfileServiceLocations(profile) {
 
 export function Dashboard() {
     const { token, user } = useSession();
-
+    const [notificationUnreadCount, setNotificationUnreadCount] = useState(0);
     const [jobs, setJobs] = useState([]);
     const [balance, setBalance] = useState(null);
     const [note, setNote] = useState("");
@@ -266,6 +266,46 @@ export function Dashboard() {
             setCoverPhotoPreview("");
             return;
         }
+        useEffect(() => {
+            if (!token) {
+                setNotificationUnreadCount(0);
+                return;
+            }
+
+            let active = true;
+
+            const fetchNotificationCount = async () => {
+                try {
+                    const response = await craftad.notifications(token);
+
+                    if (active) {
+                        setNotificationUnreadCount(
+                            Math.max(0, Number(response?.meta?.unreadCount) || 0)
+                        );
+                    }
+                } catch {
+                    // Preserve the previous count if fetching fails.
+                }
+            };
+
+            fetchNotificationCount();
+
+            const intervalId = window.setInterval(fetchNotificationCount, 30000);
+
+            window.addEventListener(
+                "craftad:notifications-updated",
+                fetchNotificationCount
+            );
+
+            return () => {
+                active = false;
+                window.clearInterval(intervalId);
+                window.removeEventListener(
+                    "craftad:notifications-updated",
+                    fetchNotificationCount
+                );
+            };
+        }, [token]);
 
         const previewUrl = URL.createObjectURL(coverPhotoFile);
         setCoverPhotoPreview(previewUrl);
@@ -1018,7 +1058,16 @@ export function Dashboard() {
                                     to="/notifications"
                                     className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
                                 >
-                                    <Bell size={18} />
+    <span className="relative">
+        <Bell size={18} />
+
+        {notificationUnreadCount > 0 && (
+            <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] font-bold leading-none text-white">
+                {notificationUnreadCount > 99 ? "99+" : notificationUnreadCount}
+            </span>
+        )}
+    </span>
+
                                     Notifications
                                 </Link>
                             </div>

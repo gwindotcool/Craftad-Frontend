@@ -31,6 +31,7 @@ export function AppShell({ children }) {
     const { darkMode, toggleTheme } = useTheme();
 
     const [unreadCount, setUnreadCount] = useState(0);
+    const [notificationUnreadCount, setNotificationUnreadCount] = useState(0);
     const isCustomer = user?.role === "customer";
 
     useEffect(() => {
@@ -38,6 +39,50 @@ export function AppShell({ children }) {
             setUnreadCount(0);
             return;
         }
+        useEffect(() => {
+            if (!token) {
+                setNotificationUnreadCount(0);
+                return;
+            }
+
+            let active = true;
+
+            const fetchNotificationCount = async () => {
+                try {
+                    const response = await craftad.notifications(token);
+
+                    if (active) {
+                        setNotificationUnreadCount(
+                            Math.max(0, Number(response?.meta?.unreadCount) || 0)
+                        );
+                    }
+                } catch {
+                    // Keep the previous count if the request temporarily fails.
+                }
+            };
+
+            fetchNotificationCount();
+
+            const intervalId = window.setInterval(fetchNotificationCount, 30000);
+
+            const handleNotificationsUpdated = () => {
+                fetchNotificationCount();
+            };
+
+            window.addEventListener(
+                "craftad:notifications-updated",
+                handleNotificationsUpdated
+            );
+
+            return () => {
+                active = false;
+                window.clearInterval(intervalId);
+                window.removeEventListener(
+                    "craftad:notifications-updated",
+                    handleNotificationsUpdated
+                );
+            };
+        }, [token, location.pathname]);
 
         let active = true;
 
@@ -105,6 +150,15 @@ export function AppShell({ children }) {
                                     >
                                         <Icon size={16} />
                                         <span>{label}</span>
+
+                                        {to === "/notifications" && notificationUnreadCount > 0 && (
+                                            <span
+                                                aria-label={`${notificationUnreadCount} unread notifications`}
+                                                className="flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-[10px] font-bold leading-none text-white"
+                                            >
+        {notificationUnreadCount > 99 ? "99+" : notificationUnreadCount}
+    </span>
+                                        )}
                                     </NavLink>
                                 ))}
                             </nav>
@@ -221,7 +275,19 @@ export function AppShell({ children }) {
                                     }`
                                 }
                             >
-                                <Icon size={18} />
+                               <span className="relative">
+    <Icon size={18} />
+
+                                   {to === "/notifications" && notificationUnreadCount > 0 && (
+                                       <span
+                                           aria-label={`${notificationUnreadCount} unread notifications`}
+                                           className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] font-bold leading-none text-white"
+                                       >
+            {notificationUnreadCount > 99 ? "99+" : notificationUnreadCount}
+        </span>
+                                   )}
+</span>
+
                                 <span>{label}</span>
                             </NavLink>
                         ))}

@@ -137,6 +137,7 @@ export function Notifications() {
             setItems((list) =>
                 list.map((n) => ((n._id || n.id) === id ? { ...n, isRead: true } : n))
             );
+            window.dispatchEvent(new Event("craftad:notifications-updated"));
         } catch (err) {
             setError(
                 err instanceof Error ? err.message : "Could not update notification."
@@ -154,6 +155,7 @@ export function Notifications() {
         try {
             await craftad.markAllRead(token);
             setItems((list) => list.map((n) => ({ ...n, isRead: true })));
+            window.dispatchEvent(new Event("craftad:notifications-updated"));
         } catch (err) {
             setError(
                 err instanceof Error ? err.message : "Could not mark all as read."
