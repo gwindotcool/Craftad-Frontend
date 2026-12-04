@@ -1056,7 +1056,9 @@ export function Dashboard() {
 
                                 <Link
                                     to="/notifications"
-                                    className="inline-flex shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
+                                    aria-label="Notifications"
+                                    title="Notifications"
+                                    className="inline-flex shrink-0 items-center justify-center rounded-xl p-3 text-sm font-medium text-muted no-underline transition hover:bg-subtle hover:text-ink"
                                 >
     <span className="relative">
         <Bell size={18} />

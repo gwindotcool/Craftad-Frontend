@@ -34,75 +34,81 @@ export function AppShell({ children }) {
     const [notificationUnreadCount, setNotificationUnreadCount] = useState(0);
     const isCustomer = user?.role === "customer";
 
+
+    // Chat unread message count
     useEffect(() => {
         if (!token) {
             setUnreadCount(0);
             return;
         }
-        useEffect(() => {
-            if (!token) {
-                setNotificationUnreadCount(0);
-                return;
-            }
-
-            let active = true;
-
-            const fetchNotificationCount = async () => {
-                try {
-                    const response = await craftad.notifications(token);
-
-                    if (active) {
-                        setNotificationUnreadCount(
-                            Math.max(0, Number(response?.meta?.unreadCount) || 0)
-                        );
-                    }
-                } catch {
-                    // Keep the previous count if the request temporarily fails.
-                }
-            };
-
-            fetchNotificationCount();
-
-            const intervalId = window.setInterval(fetchNotificationCount, 30000);
-
-            const handleNotificationsUpdated = () => {
-                fetchNotificationCount();
-            };
-
-            window.addEventListener(
-                "craftad:notifications-updated",
-                handleNotificationsUpdated
-            );
-
-            return () => {
-                active = false;
-                window.clearInterval(intervalId);
-                window.removeEventListener(
-                    "craftad:notifications-updated",
-                    handleNotificationsUpdated
-                );
-            };
-        }, [token, location.pathname]);
 
         let active = true;
 
         const fetchUnreadCount = async () => {
             try {
                 const response = await craftad.unreadCount(token);
+
                 if (active) {
                     setUnreadCount(Number(response.unreadCount) || 0);
                 }
             } catch {
-                // Keep previous count if temporary request fails
+                // Keep previous count if temporary request fails.
             }
         };
 
         fetchUnreadCount();
+
         const intervalId = window.setInterval(fetchUnreadCount, 30000);
 
         return () => {
             active = false;
             window.clearInterval(intervalId);
+        };
+    }, [token, location.pathname]);
+
+    // Notification unread count
+    useEffect(() => {
+        if (!token) {
+            setNotificationUnreadCount(0);
+            return;
+        }
+
+        let active = true;
+
+        const fetchNotificationCount = async () => {
+            try {
+                const response = await craftad.notifications(token);
+
+                if (active) {
+                    setNotificationUnreadCount(
+                        Math.max(0, Number(response?.meta?.unreadCount) || 0)
+                    );
+                }
+            } catch {
+                // Keep the previous count if the request temporarily fails.
+            }
+        };
+
+        fetchNotificationCount();
+
+        const intervalId = window.setInterval(fetchNotificationCount, 30000);
+
+        const handleNotificationsUpdated = () => {
+            fetchNotificationCount();
+        };
+
+        window.addEventListener(
+            "craftad:notifications-updated",
+            handleNotificationsUpdated
+        );
+
+        return () => {
+            active = false;
+            window.clearInterval(intervalId);
+            window.removeEventListener(
+                "craftad:notifications-updated",
+                handleNotificationsUpdated
+            );
         };
     }, [token, location.pathname]);
 
@@ -136,10 +142,11 @@ export function AppShell({ children }) {
                                 aria-label="Primary navigation"
                                 className="hidden items-center gap-1.5 md:flex"
                             >
-                                {NAV_LINKS.map(({ to, label, icon: Icon }) => (
+                                {NAV_LINKS.filter(({ to }) => to !== "/notifications").map(({ to, label, icon: Icon }) => (
                                     <NavLink
                                         key={to}
                                         to={to}
+                                        aria-label={to === "/notifications" ? "Notifications" : label}
                                         className={({ isActive }) =>
                                             `inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium no-underline transition-all ${
                                                 isActive
@@ -150,15 +157,6 @@ export function AppShell({ children }) {
                                     >
                                         <Icon size={16} />
                                         <span>{label}</span>
-
-                                        {to === "/notifications" && notificationUnreadCount > 0 && (
-                                            <span
-                                                aria-label={`${notificationUnreadCount} unread notifications`}
-                                                className="flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-[10px] font-bold leading-none text-white"
-                                            >
-        {notificationUnreadCount > 99 ? "99+" : notificationUnreadCount}
-    </span>
-                                        )}
                                     </NavLink>
                                 ))}
                             </nav>
@@ -193,6 +191,28 @@ export function AppShell({ children }) {
                                     {darkMode ? <Sun size={17} /> : <Moon size={17} />}
                                 </button>
 
+                                <Link
+                                    to="/notifications"
+                                    aria-label={
+                                        notificationUnreadCount > 0
+                                            ? `Notifications, ${notificationUnreadCount} unread`
+                                            : "Notifications"
+                                    }
+                                    title="Notifications"
+                                    className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                                        location.pathname === "/notifications"
+                                            ? "border-copper/40 bg-copper/12 text-copper"
+                                            : "border-line bg-raised text-muted hover:border-line-strong hover:text-ink"
+                                    }`}
+                                >
+                                    <Bell size={17} />
+
+                                    {notificationUnreadCount > 0 && (
+                                        <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold leading-none text-white shadow-sm">
+            {notificationUnreadCount > 99 ? "99+" : notificationUnreadCount}
+        </span>
+                                    )}
+                                </Link>
                                 <button
                                     type="button"
                                     onClick={() => navigate("/chat")}
@@ -208,6 +228,7 @@ export function AppShell({ children }) {
                                             : "border-line bg-raised text-muted hover:border-line-strong hover:text-ink"
                                     }`}
                                 >
+
                                     <Mail size={17} />
 
                                     {unreadCount > 0 && (
@@ -288,7 +309,7 @@ export function AppShell({ children }) {
                                    )}
 </span>
 
-                                <span>{label}</span>
+                                {to !== "/notifications" && <span>{label}</span>}
                             </NavLink>
                         ))}
                     </div>
